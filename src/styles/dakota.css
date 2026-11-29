@@ -180,3 +180,5 @@ body:has(.dakotaLinkPage) .pageTransitionWrapFabSafe { padding-bottom: 0 !import
 .dakotaLinkPage .dakotaFilms { margin-top: 30px; }
 .dakotaLinkPage .dakotaFilms .dakotaShelfHint { margin-bottom: 22px; }
 .dakotaLinkPage .dakotaFilms + .dakotaBox { margin-top: 0; }
+
+.dakotaLinkPage .dakotaBoxBuy { justify-content: flex-start; }

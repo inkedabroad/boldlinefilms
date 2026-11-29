@@ -8,7 +8,6 @@ export const socials = [
 
 export const artistBox = {
   href: 'https://drpickles.com/discount/INKEDABROAD?redirect=%2Fen-us%2Fproducts%2Finked-abroad-artist-box%3Fsca_ref%3D10916654.6E7I9MqFnhlG0VLD',
-  price: '$99 USD',
 } as const;
 
 export const drPickles = { code: 'INKEDABROAD', href: 'https://drpickles.com/en-us?sca_ref=10916654.6E7I9MqFnhlG0VLD' } as const;
