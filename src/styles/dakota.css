@@ -182,3 +182,27 @@ body:has(.dakotaLinkPage) .pageTransitionWrapFabSafe { padding-bottom: 0 !import
 .dakotaLinkPage .dakotaFilms + .dakotaBox { margin-top: 0; }
 
 .dakotaLinkPage .dakotaBoxBuy { justify-content: flex-start; }
+
+/* One title style everywhere: Alegreya capitals, same size, centered. */
+.dakotaLinkPage { --dakota-title: 500 18px/1.25 'Alegreya SC', 'Alegreya', serif; }
+.dakotaLinkPage .dakotaMainCard strong,
+.dakotaLinkPage .dakotaLogoCard strong,
+.dakotaLinkPage .dakotaBoxText strong,
+.dakotaLinkPage .dakotaSectionTitle,
+.dakotaLinkPage .dakotaPass .dakotaPartnerName { display: block; font: var(--dakota-title); letter-spacing: .06em; color: var(--dakota-gold); text-align: center; text-shadow: none; }
+.dakotaLinkPage .dakotaMainCard,
+.dakotaLinkPage .dakotaMainCard.dakotaLogoCard,
+.dakotaLinkPage .dakotaMainCard:has(.dakotaTitleArt) { grid-template-columns: 84px minmax(0,1fr); gap: 14px; row-gap: 10px; min-height: 116px; padding: 16px 16px; }
+.dakotaLinkPage .dakotaMainCard > span { text-align: center; }
+.dakotaLinkPage .dakotaMainCard small { text-align: center; margin-top: 6px; }
+.dakotaLinkPage .dakotaMainCard .dakotaCardCredit { text-align: center; }
+.dakotaLinkPage .dakotaMainCard .dakotaBrandLogo,
+.dakotaLinkPage .dakotaMainCardFeatured .dakotaBrandLogo,
+.dakotaLinkPage .dakotaLogoCard .dakotaBrandLogo,
+.dakotaLinkPage .dakotaTitleArt { width: 84px; height: 64px; object-fit: contain; }
+.dakotaLinkPage .dakotaLogoCard > :last-child { justify-self: center; }
+.dakotaLinkPage .dakotaBoxText { text-align: center; }
+.dakotaLinkPage .dakotaBoxBuy { justify-content: center; }
+.dakotaLinkPage .dakotaSectionTitle { margin-bottom: 16px; }
+@media (max-width: 359px) { .dakotaLinkPage { --dakota-title: 500 16px/1.25 'Alegreya SC', 'Alegreya', serif; } .dakotaLinkPage .dakotaMainCard, .dakotaLinkPage .dakotaMainCard.dakotaLogoCard, .dakotaLinkPage .dakotaMainCard:has(.dakotaTitleArt) { grid-template-columns: 64px minmax(0,1fr); } .dakotaLinkPage .dakotaMainCard .dakotaBrandLogo, .dakotaLinkPage .dakotaTitleArt { width: 64px; height: 50px; } }
+.dakotaLinkPage .dakotaMainCard:has(.dakotaTitleArt) small { margin-top: 6px; }

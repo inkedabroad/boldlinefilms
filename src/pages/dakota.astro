@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import '@fontsource/alegreya-sc/400.css';
+import '@fontsource/alegreya-sc/500.css';
 import Base from '../layouts/Base.astro';
 import '../styles/dakota.css';
 import portrait from '../assets/photos/dakota.jpg';
@@ -42,12 +43,10 @@ const posters = shelf.flatMap((entry) => {
         <a href="https://hallsofinkarchives.com" class="dakotaBubble dakotaMainCard dakotaMainCardFeatured">
           <Image class="dakotaBrandLogo" src={hallsLogo} alt="" width={220} height={275} />
           <span><strong>THE HALLS OF INK</strong><small>Find the world's best tattoo artists.</small></span>
-          <svg class="dakotaChevron" viewBox="0 0 10 16" fill="none" aria-hidden="true"><path d="m2 3 5 5-5 5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </a>
         <a href="https://lifebeyondinkseries.com" class="dakotaBubble dakotaMainCard" target="_blank" rel="noopener noreferrer">
           <Image class="dakotaTitleArt" src={lbiTitle} alt="" width={360} height={152} />
-          <span><strong class="dakotaSrOnly">LIFE BEYOND INK</strong><small>Inside the lives of the world's most extraordinary tattoo artists.</small><em class="dakotaCardCredit">Original films by @inkedabroad</em></span>
-          <svg class="dakotaChevron" viewBox="0 0 10 16" fill="none" aria-hidden="true"><path d="m2 3 5 5-5 5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          <span><strong>LIFE BEYOND INK</strong><small>Inside the lives of the world's most extraordinary tattoo artists.</small><em class="dakotaCardCredit">Original films by @inkedabroad</em></span>
         </a>
         <a href="/" class="dakotaBubble dakotaMainCard dakotaLogoCard dakotaWorkCard">
           <Image class="dakotaBrandLogo" src={iaLogo} alt="" width={642} height={428} />
