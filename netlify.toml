@@ -70,6 +70,12 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
 
+# Private menu pages stay out of search
+[[headers]]
+  for = "/menu/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 # Upload page stays out of search
 [[headers]]
   for = "/upload/*"
