@@ -18,7 +18,7 @@ export interface Film {
   /** Leads the Portfolio page at full width. */
   featured?: boolean;
   /** Full Vimeo share link. Plays on the site. */
-  vimeo?: string;
+  vimeo?: string; /** Portfolio section: fun mini films, otherwise trailers and promos. */ group?: 'mini';
   /** Any other watch link, used when there is no YouTube id. */
   url?: string;
 }
@@ -79,9 +79,9 @@ export const conventions: Film[] = [
  */
 export const portfolio: Film[] = [
   { id: 'austin-invitational-promo', title: 'Austin Invitational Promo', subject: '', featured: true, vimeo: 'https://vimeo.com/1249780840/caf5891f8a' },
-  { id: 'the-boys-struck-gold', title: 'The Boys Struck Gold', subject: 'EZ Tattoo Machine', vimeo: 'https://vimeo.com/1249776333/d0b7f2caa2' },
-  { id: 'the-tattoo-robot', title: 'The Tattoo Robot', subject: 'Scripted Skit', vimeo: 'https://vimeo.com/1249776428/9220f2b203' },
-  { id: 'richmond-convention-promo', title: 'Richmond Convention Promo', subject: 'Scripted Skit', vimeo: 'https://vimeo.com/1249778289/20be994002' },
+  { id: 'the-boys-struck-gold', group: 'mini', title: 'The Boys Struck Gold', subject: 'EZ Tattoo Machine', vimeo: 'https://vimeo.com/1249776333/d0b7f2caa2' },
+  { id: 'the-tattoo-robot', group: 'mini', title: 'The Tattoo Robot', subject: 'Scripted Skit', vimeo: 'https://vimeo.com/1249776428/9220f2b203' },
+  { id: 'richmond-convention-promo', group: 'mini', title: 'Richmond Convention Promo', subject: 'Scripted Skit', vimeo: 'https://vimeo.com/1249778289/20be994002' },
   { id: 'richmond-convention-teaser', title: 'Richmond Tattoo Convention Teaser', subject: 'Life Beyond Ink', vimeo: 'https://vimeo.com/1249777027/acebef1232' },
   { id: 'formosa-convention-promo', title: 'Formosa Convention Promo', subject: '', vimeo: 'https://vimeo.com/1165028381/bedd121239' },
   { id: 'paul-booth-teaser', title: 'Paul Booth Teaser', subject: 'Life Beyond Ink', vimeo: 'https://vimeo.com/1249781404/b120314e2a' },
