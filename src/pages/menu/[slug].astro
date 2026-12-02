@@ -40,6 +40,8 @@ const gear = equipment.length ? equipment : preview ? ['Sample camera', 'Sample 
       </ul>
     </fieldset>
 
+    {offer.notes && <ul class="notes">{offer.notes.map((note) => <li>{note}</li>)}</ul>}
+
     <div class="pair">
       <label class="field">Name<input name="name" required autocomplete="name" maxlength="120" /></label>
       <label class="field">Email<input type="email" name="email" required autocomplete="email" maxlength="160" inputmode="email" /></label>
@@ -48,6 +50,20 @@ const gear = equipment.length ? equipment : preview ? ['Sample camera', 'Sample 
     <p class="status" id="status" role="alert" hidden></p>
     <button type="submit" class="button">Send</button>
   </form>
+
+  {offer.reach && (
+    <section class="reach" aria-labelledby="reach">
+      <hr class="rule" />
+      <h2 id="reach">Social Reach</h2>
+      <hr class="rule" />
+      <p class="total">{offer.reach.total}<span>{offer.reach.views}</span></p>
+      <dl>
+        {offer.reach.stats.map((stat) => (
+          <div><dt>{stat.place}</dt><dd>{stat.followers}</dd><dd>{stat.views}</dd></div>
+        ))}
+      </dl>
+    </section>
+  )}
 
   {gear.length > 0 && (
     <section class="gear" aria-labelledby="gear">
@@ -107,6 +123,19 @@ const gear = equipment.length ? equipment : preview ? ['Sample camera', 'Sample 
   .text { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
   .text strong { font-family: var(--display); font-weight: 700; font-size: 1.25rem; line-height: 1.2; }
   .text span { font-family: var(--type); font-size: .92rem; line-height: 1.5; color: var(--ink-2); }
+  .notes { list-style: none; margin: 0; padding: 0; font-family: var(--type); font-size: .92rem; line-height: 1.5; color: var(--ink-2); display: grid; gap: .45rem; }
+  .notes li { padding-left: 1.1rem; position: relative; }
+  .notes li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; background: var(--red); border-radius: 50%; }
+  .reach { max-width: 760px; margin: clamp(3rem, 8vw, 5rem) auto 0; text-align: center; }
+  .reach h2 { font-family: var(--display); font-weight: 800; font-size: clamp(2rem, 5vw, 3rem); line-height: 1; margin: .9rem 0 1rem; }
+  .total { font-family: var(--display); font-weight: 800; font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.05; margin: 1.6rem 0 1.4rem; display: grid; gap: .5rem; }
+  .total span { font-family: var(--type); font-weight: 400; font-size: .95rem; letter-spacing: .08em; text-transform: uppercase; color: var(--red); }
+  dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--ink); }
+  dl div { padding: 1rem .6rem; border-bottom: 1px solid var(--ink); }
+  dl div:nth-child(odd) { border-right: 1px solid var(--ink); }
+  dl div:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; }
+  dt { font-family: var(--type); font-size: .82rem; letter-spacing: .1em; text-transform: uppercase; color: var(--red); margin-bottom: .3rem; }
+  dd { margin: 0; font-size: 1.1rem; line-height: 1.35; }
   .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.2rem; }
   .field { display: grid; gap: .45rem; font-family: var(--type); font-size: .86rem; letter-spacing: .08em; text-transform: uppercase; min-width: 0; }
   .field input, textarea { width: 100%; min-width: 0; font: 400 1.08rem/1.4 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink); background: #fffdf6; border: 1px solid var(--ink); border-radius: 10px; padding: .8rem .9rem; -webkit-appearance: none; appearance: none; }
