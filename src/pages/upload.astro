@@ -49,7 +49,7 @@ import PageHead from '../components/PageHead.astro';
   let password = '';
   let editing: Entry | null = null;
   /** Photos in the entry being written: already uploaded ones and files waiting to upload. */
-  let draft: Array<{ photo?: Photo; file?: File; url: string }> = [];
+  let draft: Array<{ photo?: Photo; file?: File; url: string; turns: number }> = [];
 
   const api = (path: string, init: RequestInit = {}) =>
     fetch(`/api/journey${path}`, { ...init, headers: { ...(init.headers || {}), 'x-journey-key': password } });
@@ -57,13 +57,21 @@ import PageHead from '../components/PageHead.astro';
     const node = $(id); node.textContent = message; node.hidden = !message; node.classList.toggle('bad', bad);
   };
 
-  /** Shrink a camera file to a web sized JPEG in the browser, keeping the photo's rotation. */
-  async function toJpeg(file: File): Promise<{ blob: Blob; w: number; h: number }> {
-    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  /**
+   * Shrink a photo to a web sized JPEG in the browser and stand it upright.
+   * Rotation recorded by the camera or phone is applied automatically.
+   * `turns` adds quarter turns clockwise, chosen with the Rotate button.
+   */
+  async function toJpeg(source: Blob, turns = 0): Promise<{ blob: Blob; w: number; h: number }> {
+    const bitmap = await createImageBitmap(source, { imageOrientation: 'from-image' });
     const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-    const w = Math.round(bitmap.width * scale), h = Math.round(bitmap.height * scale);
+    const bw = Math.round(bitmap.width * scale), bh = Math.round(bitmap.height * scale);
+    const sideways = turns % 2 === 1;
+    const w = sideways ? bh : bw, h = sideways ? bw : bh;
     const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
-    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, w, h);
+    const ctx = canvas.getContext('2d')!;
+    ctx.translate(w / 2, h / 2); ctx.rotate((turns * Math.PI) / 2);
+    ctx.drawImage(bitmap, -bw / 2, -bh / 2, bw, bh);
     bitmap.close();
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
     if (!blob) throw new Error('This photo could not be read.');
@@ -73,10 +81,12 @@ import PageHead from '../components/PageHead.astro';
   function drawThumbs() {
     $('thumbs').replaceChildren(...draft.map((item, i) => {
       const li = document.createElement('li');
-      const img = document.createElement('img'); img.src = item.url; img.alt = '';
+      const img = document.createElement('img'); img.src = item.url; img.alt = ''; img.style.transform = `rotate(${item.turns * 90}deg)`;
+      const rotate = document.createElement('button'); rotate.type = 'button'; rotate.textContent = 'Rotate';
+      rotate.addEventListener('click', () => { item.turns = (item.turns + 1) % 4; img.style.transform = `rotate(${item.turns * 90}deg)`; });
       const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove';
       remove.addEventListener('click', () => { draft.splice(i, 1); drawThumbs(); });
-      li.append(img, remove); return li;
+      li.append(img, rotate, remove); return li;
     }));
   }
 
@@ -103,7 +113,7 @@ import PageHead from '../components/PageHead.astro';
         ($('place') as HTMLInputElement).value = entry.place;
         ($('date') as HTMLInputElement).value = entry.date.slice(0, 7).length === 7 ? entry.date.slice(0, 7) : '';
         ($('story') as HTMLTextAreaElement).value = entry.story;
-        draft = entry.photos.map((photo) => ({ photo, url: `/api/journey/photo/${photo.id}` }));
+        draft = entry.photos.map((photo) => ({ photo, url: `/api/journey/photo/${photo.id}`, turns: 0 }));
         $('entry-title').textContent = 'Edit entry'; $('save').textContent = 'Save changes'; $('cancel').hidden = false;
         drawThumbs(); $('entry').scrollIntoView({ behavior: 'smooth' });
       });
@@ -131,7 +141,7 @@ import PageHead from '../components/PageHead.astro';
   $('cancel').addEventListener('click', resetForm);
   $('files').addEventListener('change', () => {
     const input = $('files') as HTMLInputElement;
-    for (const file of input.files ?? []) draft.push({ file, url: URL.createObjectURL(file) });
+    for (const file of input.files ?? []) draft.push({ file, url: URL.createObjectURL(file), turns: 0 });
     input.value = ''; drawThumbs();
   });
 
@@ -144,12 +154,15 @@ import PageHead from '../components/PageHead.astro';
     try {
       for (let i = 0; i < draft.length; i++) {
         const item = draft[i];
-        if (item.photo || !item.file) continue;
+        if (item.photo && item.turns === 0) continue;
         say('entry-status', `Uploading photo ${i + 1} of ${draft.length}`);
-        const { blob, w, h } = await toJpeg(item.file);
+        // A new file, or a published photo that was turned and needs saving again.
+        const source = item.file ?? await fetch(item.url).then((r) => { if (!r.ok) throw new Error('A photo could not be loaded.'); return r.blob(); });
+        const { blob, w, h } = await toJpeg(source, item.turns);
         const res = await api('/photo', { method: 'POST', body: blob, headers: { 'content-type': 'image/jpeg', 'x-photo-width': String(w), 'x-photo-height': String(h) } });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Upload failed.');
-        item.photo = (await res.json()).photo; item.file = undefined;   // kept, so a retry skips finished photos
+        item.photo = (await res.json()).photo; item.file = undefined; item.turns = 0;   // kept, so a retry skips finished photos
+        item.url = `/api/journey/photo/${item.photo!.id}`;
       }
       say('entry-status', 'Publishing');
       const res = await api('/entry', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
@@ -185,7 +198,7 @@ import PageHead from '../components/PageHead.astro';
   .status { margin: 0; font-family: var(--type); font-size: .92rem; }
   .status:global(.bad) { color: var(--red); }
   .thumbs, .entries { list-style: none; padding: 0; margin: 0; }
-  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: .7rem; }
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .9rem; }
   .thumbs:empty { display: none; }
   .thumbs :global(li) { display: grid; gap: .3rem; }
   .thumbs :global(img) { width: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--ink); }

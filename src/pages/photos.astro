@@ -31,45 +31,86 @@ import PageHead from '../components/PageHead.astro';
     return node;
   };
 
-  function render(entries: Entry[]) {
+  const headingOf = (entry: Entry) => entry.title || entry.place || readableDate(entry.date) || 'Photographs';
+
+  /** The index: one small card per upload, showing its cover photo, place and date. */
+  function renderGroups(entries: Entry[]) {
+    root.className = 'journey groups';
     root.replaceChildren(...entries.map((entry) => {
-      const section = el('section', 'entry');
-      const head = el('header', 'entry-head');
-      if (entry.date) head.append(el('p', 'date', readableDate(entry.date)));
-      const heading = entry.title || entry.place;
-      if (heading) head.append(el('h2', 'place', heading));
-      if (entry.title && entry.place) head.append(el('p', 'where', entry.place));
-      section.append(head);
-      if (entry.story) {
-        const story = el('div', 'story');
-        entry.story.split(/\n{2,}/).forEach((para) => story.append(el('p', undefined, para)));
-        section.append(story);
-      }
-      const grid = el('div', entry.photos.length === 1 ? 'photos single' : 'photos');
-      entry.photos.forEach((photo) => {
-        const button = el('button', 'print');
-        button.type = 'button';
-        button.setAttribute('aria-label', `Enlarge photograph${entry.place ? ` from ${entry.place}` : ''}`);
+      const card = el('a', 'group');
+      card.href = `/photos/?open=${entry.id}`;
+      const cover = el('span', 'cover');
+      const first = entry.photos[0];
+      if (first) {
         const img = el('img');
-        img.src = `/api/journey/photo/${photo.id}`;
-        img.width = photo.w; img.height = photo.h;
-        img.loading = 'lazy'; img.decoding = 'async';
-        img.alt = entry.place ? `Photograph from ${entry.place}` : 'Photograph';
-        button.append(img);
-        button.addEventListener('click', () => { viewerImg.src = img.src; viewerImg.alt = img.alt; viewer.showModal(); });
-        grid.append(button);
-      });
-      section.append(grid);
-      return section;
+        img.src = `/api/journey/photo/${first.id}`; img.width = first.w; img.height = first.h;
+        img.loading = 'lazy'; img.decoding = 'async'; img.alt = '';
+        cover.append(img);
+      }
+      cover.append(el('span', 'count', `${entry.photos.length} photo${entry.photos.length === 1 ? '' : 's'}`));
+      card.append(cover, el('strong', 'name', headingOf(entry)));
+      const line = [entry.title ? entry.place : '', readableDate(entry.date)].filter(Boolean).join(' · ');
+      if (line) card.append(el('span', 'when', line));
+      return card;
     }));
   }
 
+  /** One upload opened in full: its story and every photograph. */
+  function renderEntry(entry: Entry) {
+    document.title = `${headingOf(entry)} | Dakota Weik`;
+    root.className = 'journey open';
+    const back = el('a', 'back', '← All photos'); back.href = '/photos/';
+    const section = el('section', 'entry');
+    const head = el('header', 'entry-head');
+    if (entry.date) head.append(el('p', 'date', readableDate(entry.date)));
+    head.append(el('h2', 'place', headingOf(entry)));
+    if (entry.title && entry.place) head.append(el('p', 'where', entry.place));
+    section.append(head);
+    if (entry.story) {
+      const story = el('div', 'story');
+      entry.story.split(/\n{2,}/).forEach((para) => story.append(el('p', undefined, para)));
+      section.append(story);
+    }
+    const grid = el('div', entry.photos.length === 1 ? 'photos single' : 'photos');
+    entry.photos.forEach((photo) => {
+      const button = el('button', 'print');
+      button.type = 'button';
+      button.setAttribute('aria-label', `Enlarge photograph${entry.place ? ` from ${entry.place}` : ''}`);
+      const img = el('img');
+      img.src = `/api/journey/photo/${photo.id}`;
+      img.width = photo.w; img.height = photo.h;
+      img.loading = 'lazy'; img.decoding = 'async';
+      img.alt = entry.place ? `Photograph from ${entry.place}` : 'Photograph';
+      button.append(img);
+      button.addEventListener('click', () => { viewerImg.src = img.src; viewerImg.alt = img.alt; viewer.showModal(); });
+      grid.append(button);
+    });
+    section.append(grid);
+    root.replaceChildren(back, section);
+  }
+
   viewer.addEventListener('click', () => viewer.close());
-  fetch('/api/journey').then((r) => (r.ok ? r.json() : { entries: [] })).then((data) => render((data.entries ?? []).filter((e: Entry) => e.kind === 'photos'))).catch(() => render([]));
+  fetch('/api/journey').then((r) => (r.ok ? r.json() : { entries: [] })).then((data) => {
+    const entries = ((data.entries ?? []) as Entry[]).filter((e) => e.kind === 'photos');
+    const wanted = new URLSearchParams(location.search).get('open');
+    const entry = wanted ? entries.find((e) => e.id === wanted) : undefined;
+    if (entry) renderEntry(entry); else renderGroups(entries);
+  }).catch(() => renderGroups([]));
 </script>
 
 <style is:global>
-  .journey { display: grid; gap: clamp(3rem, 8vw, 5.5rem); max-width: 1000px; margin: 0 auto; }
+  .journey { max-width: 1000px; margin: 0 auto; }
+  .journey.groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(1rem, 2.4vw, 1.8rem); align-items: start; }
+  .journey .group { display: grid; gap: .35rem; text-decoration: none; min-width: 0; }
+  .journey .cover { position: relative; display: block; aspect-ratio: 4 / 5; padding: 6px; background: var(--paper-2); border: 1px solid var(--ink); overflow: hidden; }
+  .journey .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .journey .count { position: absolute; left: 6px; bottom: 6px; padding: .35rem .6rem .25rem; background: var(--ink); color: var(--paper-2); font-family: var(--type); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; }
+  .journey .name { font-family: var(--display); font-weight: 800; font-size: 1.2rem; line-height: 1.15; margin-top: .3rem; overflow-wrap: anywhere; }
+  .journey .group:hover .name { color: var(--red); }
+  .journey .when { font-family: var(--type); font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--red); }
+  .journey .back { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--type); font-size: .9rem; text-decoration: none; margin-bottom: .6rem; }
+  @media (max-width: 900px) { .journey.groups { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .journey.groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .journey .entry-head { text-align: center; margin-bottom: 1.2rem; }
   .journey .date { font-family: var(--type); font-size: .9rem; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin: 0 0 .3rem; }
   .journey .place { font-family: var(--display); font-weight: 800; font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.05; margin: 0; }
