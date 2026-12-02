@@ -1,0 +1,186 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+---
+<Base title="Journey Upload">
+  <meta slot="head" name="robots" content="noindex, nofollow" />
+  <PageHead title="Journey Upload" />
+
+  <form id="login" class="panel">
+    <label>Password<input type="password" id="password" autocomplete="current-password" required /></label>
+    <button type="submit" class="button">Unlock</button>
+    <p class="status" id="login-status" role="alert" hidden></p>
+  </form>
+
+  <div id="studio" hidden>
+    <form id="entry" class="panel">
+      <h2 id="entry-title">New entry</h2>
+      <label>Place<input id="place" maxlength="140" placeholder="Buscalan, Philippines" /></label>
+      <label>When<input id="date" type="month" /></label>
+      <label>My experience<textarea id="story" rows="7" maxlength="6000"></textarea></label>
+      <label class="pick">Photos<input id="files" type="file" accept="image/*" multiple /></label>
+      <ul id="thumbs" class="thumbs"></ul>
+      <p class="status" id="entry-status" role="status" hidden></p>
+      <div class="row">
+        <button type="submit" class="button" id="save">Publish</button>
+        <button type="button" class="plain" id="cancel" hidden>Cancel edit</button>
+      </div>
+    </form>
+
+    <h2 class="list-title">Published</h2>
+    <ul id="entries" class="entries"></ul>
+  </div>
+</Base>
+
+<script>
+  interface Photo { id: string; w: number; h: number; }
+  interface Entry { id: string; place: string; date: string; story: string; photos: Photo[]; }
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const KEY = 'journey-key';
+  const MAX_EDGE = 2400;
+  let password = '';
+  let editing: Entry | null = null;
+  /** Photos in the entry being written: already uploaded ones and files waiting to upload. */
+  let draft: Array<{ photo?: Photo; file?: File; url: string }> = [];
+
+  const api = (path: string, init: RequestInit = {}) =>
+    fetch(`/api/journey${path}`, { ...init, headers: { ...(init.headers || {}), 'x-journey-key': password } });
+  const say = (id: string, message: string, bad = false) => {
+    const node = $(id); node.textContent = message; node.hidden = !message; node.classList.toggle('bad', bad);
+  };
+
+  /** Shrink a camera file to a web sized JPEG in the browser, keeping the photo's rotation. */
+  async function toJpeg(file: File): Promise<{ blob: Blob; w: number; h: number }> {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+    const w = Math.round(bitmap.width * scale), h = Math.round(bitmap.height * scale);
+    const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
+    if (!blob) throw new Error('This photo could not be read.');
+    return { blob, w, h };
+  }
+
+  function drawThumbs() {
+    $('thumbs').replaceChildren(...draft.map((item, i) => {
+      const li = document.createElement('li');
+      const img = document.createElement('img'); img.src = item.url; img.alt = '';
+      const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove';
+      remove.addEventListener('click', () => { draft.splice(i, 1); drawThumbs(); });
+      li.append(img, remove); return li;
+    }));
+  }
+
+  function resetForm() {
+    editing = null; draft = [];
+    ($('entry') as HTMLFormElement).reset();
+    $('entry-title').textContent = 'New entry'; $('save').textContent = 'Publish'; $('cancel').hidden = true;
+    drawThumbs();
+  }
+
+  async function loadEntries() {
+    const data = await fetch('/api/journey').then((r) => r.json());
+    $('entries').replaceChildren(...(data.entries as Entry[]).map((entry) => {
+      const li = document.createElement('li');
+      const img = document.createElement('img'); img.src = `/api/journey/photo/${entry.photos[0].id}`; img.alt = ''; img.loading = 'lazy';
+      const text = document.createElement('div');
+      const title = document.createElement('strong'); title.textContent = entry.place || 'Untitled';
+      const meta = document.createElement('span'); meta.textContent = `${entry.date || 'No date'} · ${entry.photos.length} photo${entry.photos.length === 1 ? '' : 's'}`;
+      text.append(title, meta);
+      const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Edit';
+      edit.addEventListener('click', () => {
+        editing = entry;
+        ($('place') as HTMLInputElement).value = entry.place;
+        ($('date') as HTMLInputElement).value = entry.date.slice(0, 7).length === 7 ? entry.date.slice(0, 7) : '';
+        ($('story') as HTMLTextAreaElement).value = entry.story;
+        draft = entry.photos.map((photo) => ({ photo, url: `/api/journey/photo/${photo.id}` }));
+        $('entry-title').textContent = 'Edit entry'; $('save').textContent = 'Save changes'; $('cancel').hidden = false;
+        drawThumbs(); $('entry').scrollIntoView({ behavior: 'smooth' });
+      });
+      const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Delete'; del.className = 'danger';
+      del.addEventListener('click', async () => {
+        if (del.dataset.armed !== 'yes') { del.dataset.armed = 'yes'; del.textContent = 'Tap again to delete'; setTimeout(() => { del.dataset.armed = ''; del.textContent = 'Delete'; }, 4000); return; }
+        const res = await api(`/entry/${entry.id}`, { method: 'DELETE' });
+        if (res.ok) { if (editing?.id === entry.id) resetForm(); await loadEntries(); } else say('entry-status', 'Delete failed. Try again.', true);
+      });
+      li.append(img, text, edit, del); return li;
+    }));
+  }
+
+  async function unlock(candidate: string): Promise<boolean> {
+    password = candidate;
+    const res = await api('/login', { method: 'POST' });
+    if (!res.ok) { password = ''; say('login-status', (await res.json().catch(() => ({}))).error || 'Could not unlock.', true); return false; }
+    try { sessionStorage.setItem(KEY, candidate); } catch { /* stays unlocked for this page view */ }
+    say('login-status', ''); $('login').hidden = true; $('studio').hidden = false;
+    await loadEntries();
+    return true;
+  }
+
+  $('login').addEventListener('submit', (event) => { event.preventDefault(); void unlock(($('password') as HTMLInputElement).value); });
+  $('cancel').addEventListener('click', resetForm);
+  $('files').addEventListener('change', () => {
+    const input = $('files') as HTMLInputElement;
+    for (const file of input.files ?? []) draft.push({ file, url: URL.createObjectURL(file) });
+    input.value = ''; drawThumbs();
+  });
+
+  $('entry').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (draft.length === 0) return say('entry-status', 'Add at least one photo.', true);
+    const save = $('save') as HTMLButtonElement; save.disabled = true;
+    try {
+      for (let i = 0; i < draft.length; i++) {
+        const item = draft[i];
+        if (item.photo || !item.file) continue;
+        say('entry-status', `Uploading photo ${i + 1} of ${draft.length}`);
+        const { blob, w, h } = await toJpeg(item.file);
+        const res = await api('/photo', { method: 'POST', body: blob, headers: { 'content-type': 'image/jpeg', 'x-photo-width': String(w), 'x-photo-height': String(h) } });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Upload failed.');
+        item.photo = (await res.json()).photo; item.file = undefined;   // kept, so a retry skips finished photos
+      }
+      say('entry-status', 'Publishing');
+      const res = await api('/entry', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+        id: editing?.id, place: ($('place') as HTMLInputElement).value, date: ($('date') as HTMLInputElement).value,
+        story: ($('story') as HTMLTextAreaElement).value, photos: draft.map((d) => d.photo),
+      }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Publishing failed.');
+      resetForm(); say('entry-status', 'Published. It is live on the Journey page.'); await loadEntries();
+    } catch (error) {
+      say('entry-status', `${(error as Error).message} Everything you entered is still here. Tap Publish to try again.`, true);
+    } finally { save.disabled = false; }
+  });
+
+  // Stay unlocked while this browser tab is open
+  try { const saved = sessionStorage.getItem(KEY); if (saved) void unlock(saved); } catch { /* ask for the password */ }
+</script>
+
+<style>
+  [hidden] { display: none !important; }
+  .panel { display: grid; gap: 1.1rem; max-width: 680px; margin: 0 auto 2.5rem; padding: clamp(1.2rem, 4vw, 2.2rem); background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; }
+  h2 { font-family: var(--display); font-weight: 800; font-size: 1.6rem; margin: 0; }
+  .list-title { max-width: 680px; margin: 0 auto 1rem; }
+  label { display: grid; gap: .45rem; font-family: var(--type); font-size: .86rem; letter-spacing: .08em; text-transform: uppercase; min-width: 0; }
+  input, textarea { width: 100%; min-width: 0; font: 400 1.08rem/1.4 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink); background: #fffdf6; border: 1px solid var(--ink); border-radius: 10px; padding: .8rem .9rem; }
+  textarea { resize: vertical; }
+  input[type='file'] { padding: .7rem; }
+  .row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  .plain { background: none; border: 0; font: inherit; text-decoration: underline; cursor: pointer; min-height: 44px; }
+  .status { margin: 0; font-family: var(--type); font-size: .92rem; }
+  .status:global(.bad) { color: var(--red); }
+  .thumbs, .entries { list-style: none; padding: 0; margin: 0; }
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: .7rem; }
+  .thumbs:empty { display: none; }
+  .thumbs :global(li) { display: grid; gap: .3rem; }
+  .thumbs :global(img) { width: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--ink); }
+  .thumbs :global(button), .entries :global(button) { font-family: var(--type); font-size: .8rem; background: none; border: 1px solid var(--ink); border-radius: 999px; min-height: 44px; padding: 0 .9rem; cursor: pointer; }
+  .entries { max-width: 680px; margin: 0 auto; display: grid; gap: .7rem; }
+  .entries :global(li) { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto auto; gap: .8rem; align-items: center; padding: .6rem; border: 1px solid var(--ink); border-radius: 14px; background: var(--paper-2); }
+  .entries :global(img) { width: 64px; height: 64px; object-fit: cover; }
+  .entries :global(div) { display: grid; min-width: 0; }
+  .entries :global(strong) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .entries :global(span) { font-family: var(--type); font-size: .8rem; color: var(--ink-2); }
+  .entries :global(.danger) { color: var(--red); border-color: var(--red); }
+  @media (max-width: 520px) { .entries :global(li) { grid-template-columns: 56px minmax(0, 1fr); } .entries :global(button) { grid-column: span 1; } }
+</style>

@@ -1,0 +1,84 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+---
+<Base title="My Journey" description="Dakota Weik's journey in photographs, shot on a Nikon F2.">
+  <PageHead title="My Journey" />
+  <div id="journey" class="journey" aria-live="polite"></div>
+  <dialog id="viewer" class="viewer"><img id="viewer-img" alt="" /></dialog>
+</Base>
+
+<script>
+  interface Photo { id: string; w: number; h: number; }
+  interface Entry { id: string; place: string; date: string; story: string; photos: Photo[]; }
+  const root = document.getElementById('journey')!;
+  const viewer = document.getElementById('viewer') as HTMLDialogElement;
+  const viewerImg = document.getElementById('viewer-img') as HTMLImageElement;
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  /** "2024-03-09" reads as "March 9, 2024", "2024-03" as "March 2024", "2024" as "2024". */
+  function readableDate(date: string): string {
+    const [y, m, d] = date.split('-');
+    if (!y) return '';
+    if (!m) return y;
+    const month = MONTHS[Number(m) - 1] ?? '';
+    return d ? `${month} ${Number(d)}, ${y}` : `${month} ${y}`;
+  }
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+  };
+
+  function render(entries: Entry[]) {
+    root.replaceChildren(...entries.map((entry) => {
+      const section = el('section', 'entry');
+      const head = el('header', 'entry-head');
+      if (entry.date) head.append(el('p', 'date', readableDate(entry.date)));
+      if (entry.place) head.append(el('h2', 'place', entry.place));
+      section.append(head);
+      if (entry.story) {
+        const story = el('div', 'story');
+        entry.story.split(/\n{2,}/).forEach((para) => story.append(el('p', undefined, para)));
+        section.append(story);
+      }
+      const grid = el('div', entry.photos.length === 1 ? 'photos single' : 'photos');
+      entry.photos.forEach((photo) => {
+        const button = el('button', 'print');
+        button.type = 'button';
+        button.setAttribute('aria-label', `Enlarge photograph${entry.place ? ` from ${entry.place}` : ''}`);
+        const img = el('img');
+        img.src = `/api/journey/photo/${photo.id}`;
+        img.width = photo.w; img.height = photo.h;
+        img.loading = 'lazy'; img.decoding = 'async';
+        img.alt = entry.place ? `Photograph from ${entry.place}` : 'Photograph';
+        button.append(img);
+        button.addEventListener('click', () => { viewerImg.src = img.src; viewerImg.alt = img.alt; viewer.showModal(); });
+        grid.append(button);
+      });
+      section.append(grid);
+      return section;
+    }));
+  }
+
+  viewer.addEventListener('click', () => viewer.close());
+  fetch('/api/journey').then((r) => (r.ok ? r.json() : { entries: [] })).then((data) => render(data.entries ?? [])).catch(() => render([]));
+</script>
+
+<style is:global>
+  .journey { display: grid; gap: clamp(3rem, 8vw, 5.5rem); max-width: 1000px; margin: 0 auto; }
+  .journey .entry-head { text-align: center; margin-bottom: 1.2rem; }
+  .journey .date { font-family: var(--type); font-size: .9rem; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin: 0 0 .3rem; }
+  .journey .place { font-family: var(--display); font-weight: 800; font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.05; margin: 0; }
+  .journey .story { max-width: 40rem; margin: 0 auto 1.8rem; font-size: clamp(1.1rem, 1.5vw, 1.25rem); }
+  .journey .story p { margin: 0 0 1rem; white-space: pre-line; }
+  .journey .photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.9rem, 2.4vw, 1.6rem); align-items: start; }
+  .journey .photos.single { grid-template-columns: minmax(0, 1fr); max-width: 760px; margin: 0 auto; }
+  .journey .print { display: block; width: 100%; margin: 0; padding: 8px; background: var(--paper-2); border: 1px solid var(--ink); cursor: zoom-in; }
+  .journey .print img { display: block; width: 100%; height: auto; }
+  @media (max-width: 640px) { .journey .photos { grid-template-columns: minmax(0, 1fr); } }
+  .viewer { padding: 0; border: 0; background: transparent; max-width: 96vw; max-height: 96vh; cursor: zoom-out; }
+  .viewer::backdrop { background: rgba(20, 17, 12, .92); }
+  .viewer img { display: block; max-width: 96vw; max-height: 94vh; width: auto; height: auto; }
+</style>

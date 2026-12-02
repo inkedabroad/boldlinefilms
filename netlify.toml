@@ -56,3 +56,9 @@
   for = "/hq/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+# Journey upload page stays out of search
+[[headers]]
+  for = "/journey/upload/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
