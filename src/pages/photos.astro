@@ -1,16 +1,16 @@
 ---
-import Base from '../../layouts/Base.astro';
-import PageHead from '../../components/PageHead.astro';
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
 ---
-<Base title="My Journey" description="Dakota Weik's journey in photographs, shot on a Nikon F2.">
-  <PageHead title="My Journey" />
+<Base title="Photos" description="Photographs by Dakota Weik, shot on a Nikon F2.">
+  <PageHead title="Photos" />
   <div id="journey" class="journey" aria-live="polite"></div>
   <dialog id="viewer" class="viewer"><img id="viewer-img" alt="" /></dialog>
 </Base>
 
 <script>
   interface Photo { id: string; w: number; h: number; }
-  interface Entry { id: string; place: string; date: string; story: string; photos: Photo[]; }
+  interface Entry { id: string; kind: string; title: string; place: string; date: string; story: string; photos: Photo[]; }
   const root = document.getElementById('journey')!;
   const viewer = document.getElementById('viewer') as HTMLDialogElement;
   const viewerImg = document.getElementById('viewer-img') as HTMLImageElement;
@@ -36,7 +36,9 @@ import PageHead from '../../components/PageHead.astro';
       const section = el('section', 'entry');
       const head = el('header', 'entry-head');
       if (entry.date) head.append(el('p', 'date', readableDate(entry.date)));
-      if (entry.place) head.append(el('h2', 'place', entry.place));
+      const heading = entry.title || entry.place;
+      if (heading) head.append(el('h2', 'place', heading));
+      if (entry.title && entry.place) head.append(el('p', 'where', entry.place));
       section.append(head);
       if (entry.story) {
         const story = el('div', 'story');
@@ -63,7 +65,7 @@ import PageHead from '../../components/PageHead.astro';
   }
 
   viewer.addEventListener('click', () => viewer.close());
-  fetch('/api/journey').then((r) => (r.ok ? r.json() : { entries: [] })).then((data) => render(data.entries ?? [])).catch(() => render([]));
+  fetch('/api/journey').then((r) => (r.ok ? r.json() : { entries: [] })).then((data) => render((data.entries ?? []).filter((e: Entry) => e.kind === 'photos'))).catch(() => render([]));
 </script>
 
 <style is:global>
@@ -71,6 +73,7 @@ import PageHead from '../../components/PageHead.astro';
   .journey .entry-head { text-align: center; margin-bottom: 1.2rem; }
   .journey .date { font-family: var(--type); font-size: .9rem; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin: 0 0 .3rem; }
   .journey .place { font-family: var(--display); font-weight: 800; font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.05; margin: 0; }
+  .journey .where { font-style: italic; margin: .3rem 0 0; }
   .journey .story { max-width: 40rem; margin: 0 auto 1.8rem; font-size: clamp(1.1rem, 1.5vw, 1.25rem); }
   .journey .story p { margin: 0 0 1rem; white-space: pre-line; }
   .journey .photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.9rem, 2.4vw, 1.6rem); align-items: start; }

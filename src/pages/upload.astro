@@ -1,10 +1,10 @@
 ---
-import Base from '../../layouts/Base.astro';
-import PageHead from '../../components/PageHead.astro';
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
 ---
-<Base title="Journey Upload">
+<Base title="Upload">
   <meta slot="head" name="robots" content="noindex, nofollow" />
-  <PageHead title="Journey Upload" />
+  <PageHead title="Upload" />
 
   <form id="login" class="panel">
     <label>Password<input type="password" id="password" autocomplete="current-password" required /></label>
@@ -15,9 +15,15 @@ import PageHead from '../../components/PageHead.astro';
   <div id="studio" hidden>
     <form id="entry" class="panel">
       <h2 id="entry-title">New entry</h2>
+      <fieldset class="kinds">
+        <legend>This goes on</legend>
+        <label><input type="radio" name="kind" value="photos" checked /> Photos</label>
+        <label><input type="radio" name="kind" value="writing" /> Writing</label>
+      </fieldset>
+      <label>Title<input id="title" maxlength="160" /></label>
       <label>Place<input id="place" maxlength="140" placeholder="Buscalan, Philippines" /></label>
       <label>When<input id="date" type="month" /></label>
-      <label>My experience<textarea id="story" rows="7" maxlength="6000"></textarea></label>
+      <label><span id="story-label">My experience</span><textarea id="story" rows="10" maxlength="60000"></textarea></label>
       <label class="pick">Photos<input id="files" type="file" accept="image/*" multiple /></label>
       <ul id="thumbs" class="thumbs"></ul>
       <p class="status" id="entry-status" role="status" hidden></p>
@@ -34,9 +40,11 @@ import PageHead from '../../components/PageHead.astro';
 
 <script>
   interface Photo { id: string; w: number; h: number; }
-  interface Entry { id: string; place: string; date: string; story: string; photos: Photo[]; }
+  interface Entry { id: string; kind: 'photos' | 'writing'; title: string; place: string; date: string; story: string; photos: Photo[]; }
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const KEY = 'journey-key';
+  const kindOf = () => (document.querySelector<HTMLInputElement>('input[name=kind]:checked')?.value === 'writing' ? 'writing' : 'photos');
+  const setKind = (kind: string) => { document.querySelectorAll<HTMLInputElement>('input[name=kind]').forEach((r) => { r.checked = r.value === kind; }); };
   const MAX_EDGE = 2400;
   let password = '';
   let editing: Entry | null = null;
@@ -83,14 +91,15 @@ import PageHead from '../../components/PageHead.astro';
     const data = await fetch('/api/journey').then((r) => r.json());
     $('entries').replaceChildren(...(data.entries as Entry[]).map((entry) => {
       const li = document.createElement('li');
-      const img = document.createElement('img'); img.src = `/api/journey/photo/${entry.photos[0].id}`; img.alt = ''; img.loading = 'lazy';
+      const img = document.createElement('img'); if (entry.photos[0]) img.src = `/api/journey/photo/${entry.photos[0].id}`; else img.hidden = true; img.alt = ''; img.loading = 'lazy';
       const text = document.createElement('div');
-      const title = document.createElement('strong'); title.textContent = entry.place || 'Untitled';
-      const meta = document.createElement('span'); meta.textContent = `${entry.date || 'No date'} · ${entry.photos.length} photo${entry.photos.length === 1 ? '' : 's'}`;
+      const title = document.createElement('strong'); title.textContent = entry.title || entry.place || 'Untitled';
+      const meta = document.createElement('span'); meta.textContent = `${entry.kind === 'writing' ? 'Writing' : 'Photos'} · ${entry.date || 'No date'} · ${entry.photos.length} photo${entry.photos.length === 1 ? '' : 's'}`;
       text.append(title, meta);
       const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Edit';
       edit.addEventListener('click', () => {
         editing = entry;
+        setKind(entry.kind); ($('title') as HTMLInputElement).value = entry.title;
         ($('place') as HTMLInputElement).value = entry.place;
         ($('date') as HTMLInputElement).value = entry.date.slice(0, 7).length === 7 ? entry.date.slice(0, 7) : '';
         ($('story') as HTMLTextAreaElement).value = entry.story;
@@ -128,7 +137,9 @@ import PageHead from '../../components/PageHead.astro';
 
   $('entry').addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (draft.length === 0) return say('entry-status', 'Add at least one photo.', true);
+    const kind = kindOf();
+    if (kind === 'photos' && draft.length === 0) return say('entry-status', 'Add at least one photo.', true);
+    if (kind === 'writing' && (!($('title') as HTMLInputElement).value.trim() || !($('story') as HTMLTextAreaElement).value.trim())) return say('entry-status', 'A piece of writing needs a title and text.', true);
     const save = $('save') as HTMLButtonElement; save.disabled = true;
     try {
       for (let i = 0; i < draft.length; i++) {
@@ -142,11 +153,11 @@ import PageHead from '../../components/PageHead.astro';
       }
       say('entry-status', 'Publishing');
       const res = await api('/entry', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
-        id: editing?.id, place: ($('place') as HTMLInputElement).value, date: ($('date') as HTMLInputElement).value,
+        id: editing?.id, kind, title: ($('title') as HTMLInputElement).value, place: ($('place') as HTMLInputElement).value, date: ($('date') as HTMLInputElement).value,
         story: ($('story') as HTMLTextAreaElement).value, photos: draft.map((d) => d.photo),
       }) });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Publishing failed.');
-      resetForm(); say('entry-status', 'Published. It is live on the Journey page.'); await loadEntries();
+      resetForm(); say('entry-status', `Published. It is live on the ${kind === 'writing' ? 'Writing' : 'Photos'} page.`); await loadEntries();
     } catch (error) {
       say('entry-status', `${(error as Error).message} Everything you entered is still here. Tap Publish to try again.`, true);
     } finally { save.disabled = false; }
@@ -161,6 +172,10 @@ import PageHead from '../../components/PageHead.astro';
   .panel { display: grid; gap: 1.1rem; max-width: 680px; margin: 0 auto 2.5rem; padding: clamp(1.2rem, 4vw, 2.2rem); background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; }
   h2 { font-family: var(--display); font-weight: 800; font-size: 1.6rem; margin: 0; }
   .list-title { max-width: 680px; margin: 0 auto 1rem; }
+  .kinds { border: 0; padding: 0; margin: 0; display: flex; gap: 1.4rem; align-items: center; flex-wrap: wrap; }
+  .kinds legend { font-family: var(--type); font-size: .86rem; letter-spacing: .08em; text-transform: uppercase; padding: 0; margin-bottom: .5rem; }
+  .kinds label { display: flex; align-items: center; gap: .5rem; min-height: 44px; font-size: 1rem; }
+  .kinds input { width: 22px; height: 22px; accent-color: var(--ink); }
   label { display: grid; gap: .45rem; font-family: var(--type); font-size: .86rem; letter-spacing: .08em; text-transform: uppercase; min-width: 0; }
   input, textarea { width: 100%; min-width: 0; font: 400 1.08rem/1.4 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink); background: #fffdf6; border: 1px solid var(--ink); border-radius: 10px; padding: .8rem .9rem; }
   textarea { resize: vertical; }

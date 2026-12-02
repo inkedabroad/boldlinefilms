@@ -10,9 +10,10 @@ export const site = {
 } as const;
 
 export const nav = [
-  { href: '/', label: 'Life Beyond Ink' },
+  { href: '/projects/', label: 'Projects' },
+  { href: '/writing/', label: 'Writing' },
+  { href: '/photos/', label: 'Photos' },
   { href: '/portfolio/', label: 'Portfolio' },
-  { href: '/conventions/', label: 'Conventions' },
   { href: '/about/', label: 'About' },
   { href: '/contact/', label: 'Contact' },
 ] as const;

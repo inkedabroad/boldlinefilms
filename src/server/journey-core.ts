@@ -3,7 +3,8 @@
  * so the same code runs on Netlify Blobs in production and on an in-memory store in tests.
  */
 export interface Photo { id: string; w: number; h: number; }
-export interface Entry { id: string; place: string; date: string; story: string; photos: Photo[]; created: number; }
+export type Kind = 'photos' | 'writing';
+export interface Entry { id: string; kind: Kind; title: string; place: string; date: string; story: string; photos: Photo[]; created: number; }
 
 export interface JourneyStore {
   getIndex(): Promise<Entry[]>;
@@ -28,9 +29,11 @@ function safeEqual(a: string, b: string): boolean {
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 20);
 const clean = (value: unknown, max: number) => String(value ?? '').replace(/\u0000/g, '').trim().slice(0, max);
 const isJpeg = (bytes: Uint8Array) => bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-/** Oldest first, so the page reads as a journey. Entries without a date go last. */
+/** Entries saved before writing existed have no kind. They are photo entries. */
+const normalize = (entry: Entry): Entry => ({ ...entry, kind: entry.kind === 'writing' ? 'writing' : 'photos', title: entry.title ?? '' });
+/** Oldest first, so each page reads as a journey. Entries without a date go last. */
 export const sortEntries = (entries: Entry[]) =>
-  [...entries].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || a.created - b.created);
+  entries.map(normalize).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || a.created - b.created);
 
 export async function handleJourney(req: Request, store: JourneyStore, password: string): Promise<Response> {
   const path = new URL(req.url).pathname.replace(/\/+$/, '');
@@ -72,9 +75,12 @@ export async function handleJourney(req: Request, store: JourneyStore, password:
     const photos: Photo[] = Array.isArray(body?.photos)
       ? body.photos.filter((p: any) => ID.test(p?.id) && p.w > 0 && p.h > 0).slice(0, 60).map((p: any) => ({ id: p.id, w: Math.round(p.w), h: Math.round(p.h) }))
       : existing?.photos ?? [];
-    if (photos.length === 0) return json({ error: 'Add at least one photo.' }, 400);
+    const kind: Kind = (body?.kind ?? existing?.kind) === 'writing' ? 'writing' : 'photos';
+    const title = clean(body?.title, 160), story = clean(body?.story, 60000);
+    if (kind === 'photos' && photos.length === 0) return json({ error: 'Add at least one photo.' }, 400);
+    if (kind === 'writing' && (!title || !story)) return json({ error: 'A piece of writing needs a title and text.' }, 400);
     const entry: Entry = {
-      id: existing?.id ?? newId(), place: clean(body?.place, 140), date, story: clean(body?.story, 6000), photos, created: existing?.created ?? Date.now(),
+      id: existing?.id ?? newId(), kind, title, place: clean(body?.place, 140), date, story, photos, created: existing?.created ?? Date.now(),
     };
     // Photos dropped from an edited entry are removed from storage too
     if (existing) for (const old of existing.photos) if (!photos.some((p) => p.id === old.id)) await store.deletePhoto(old.id);

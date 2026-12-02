@@ -39,6 +39,19 @@
   to = "/"
   status = 301
 
+[[redirects]]
+  from = "/conventions"
+  to = "/portfolio/"
+  status = 301
+[[redirects]]
+  from = "/journey/upload"
+  to = "/upload/"
+  status = 301
+[[redirects]]
+  from = "/journey"
+  to = "/photos/"
+  status = 301
+
 # Fingerprinted build assets never change
 [[headers]]
   for = "/_astro/*"
@@ -57,8 +70,8 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
 
-# Journey upload page stays out of search
+# Upload page stays out of search
 [[headers]]
-  for = "/journey/upload/*"
+  for = "/upload/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"

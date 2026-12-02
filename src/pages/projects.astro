@@ -1,0 +1,32 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { projects } from '../data/projects';
+---
+<Base title="Projects" description="The projects of Dakota Weik, tattoo ethnographer and filmmaker, and his role in each.">
+  <PageHead title="Projects" />
+  <ol class="projects">
+    {projects.map((project) => (
+      <li>
+        <h2>{project.name}</h2>
+        <p class="role">{project.role}</p>
+        {project.line && <p class="line">{project.line}</p>}
+        {project.href && <a class="go" href={project.href} target={project.href.startsWith('/') ? undefined : '_blank'} rel={project.href.startsWith('/') ? undefined : 'noopener'}>{project.linkLabel}</a>}
+        {project.note && <span class="note">{project.note}</span>}
+      </li>
+    ))}
+  </ol>
+</Base>
+<style>
+  .projects { list-style: none; padding: 0; margin: 0 auto; max-width: 1000px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--ink); }
+  li { padding: clamp(1.4rem, 3vw, 2.2rem) clamp(1rem, 2.5vw, 2rem); border-bottom: 1px solid var(--ink); text-align: center; }
+  li:nth-child(odd) { border-right: 1px solid var(--ink); }
+  li:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; }
+  h2 { font-family: var(--display); font-weight: 800; font-size: clamp(1.6rem, 3vw, 2.2rem); line-height: 1.1; margin: 0 0 .4rem; }
+  .role { font-family: var(--type); font-size: .86rem; letter-spacing: .1em; text-transform: uppercase; color: var(--red); margin: 0 0 .7rem; }
+  .line { font-style: italic; font-size: 1.12rem; margin: 0 0 .9rem; }
+  .go { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--type); font-size: .92rem; text-decoration: none; border-bottom: 2px solid var(--red); }
+  .go:hover { color: var(--red); }
+  .note { display: inline-block; font-family: var(--type); font-size: .82rem; letter-spacing: .08em; text-transform: uppercase; padding: .5rem .9rem .35rem; border: 1px dashed var(--ink); border-radius: 999px; }
+  @media (max-width: 700px) { .projects { grid-template-columns: minmax(0, 1fr); } li:nth-child(odd) { border-right: 0; } }
+</style>
