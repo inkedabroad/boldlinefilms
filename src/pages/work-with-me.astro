@@ -1,0 +1,73 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { lanes } from '../data/work';
+---
+<Base title="Work With Me" description="Work with Dakota Weik: conventions, studios and other freelance work.">
+  <PageHead title="Work With Me" />
+  <div class="tabs" role="tablist" aria-label="Work With Me">
+    {lanes.map((lane, i) => (
+      <button type="button" role="tab" id={`tab-${lane.id}`} aria-controls={lane.id} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{lane.label}</button>
+    ))}
+  </div>
+  {lanes.map((lane, i) => (
+    <section class="lane" id={lane.id} role="tabpanel" aria-labelledby={`tab-${lane.id}`} data-first={i === 0 ? '' : undefined}>
+      <h2>{lane.label}</h2>
+      {lane.lede && <p class="lede">{lane.lede}</p>}
+      {lane.includes.length > 0 && (
+        <div class="package">
+          {lane.packageName && <h3>{lane.packageName}</h3>}
+          <ul>{lane.includes.map((line) => <li>{line}</li>)}</ul>
+        </div>
+      )}
+      <p class="cta"><a class="button" href={`/contact/?for=${lane.id}`}>Contact me</a></p>
+    </section>
+  ))}
+</Base>
+
+<script>
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+  const panels = [...document.querySelectorAll<HTMLElement>('[role=tabpanel]')];
+  function show(id: string, focus = false) {
+    const known = panels.some((panel) => panel.id === id) ? id : panels[0].id;
+    panels.forEach((panel) => { panel.hidden = panel.id !== known; });
+    tabs.forEach((tab) => {
+      const on = tab.getAttribute('aria-controls') === known;
+      tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1;
+      if (on && focus) tab.focus();
+    });
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => { const id = tab.getAttribute('aria-controls')!; history.replaceState(null, '', `#${id}`); show(id); });
+    tab.addEventListener('keydown', (event) => {
+      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      event.preventDefault();
+      const next = tabs[(i + step + tabs.length) % tabs.length].getAttribute('aria-controls')!;
+      history.replaceState(null, '', `#${next}`); show(next, true);
+    });
+  });
+  document.documentElement.classList.add('tabs-ready');
+  show(location.hash.slice(1));
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+</script>
+
+<style>
+  .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem .8rem; margin: 0 0 clamp(2rem, 5vw, 3rem); }
+  .tabs button { min-height: 48px; padding: 0 1.4rem; border: 1px solid var(--ink); border-radius: 999px; background: var(--paper-2); color: var(--ink); font-family: var(--type); font-size: .9rem; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+  .tabs button[aria-selected='true'] { background: var(--ink); color: var(--paper-2); }
+  .tabs button:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+  :global(html:not(.tabs-ready)) .tabs { display: none; }
+  .lane { max-width: 760px; margin: 0 auto; text-align: center; }
+  .lane + .lane { margin-top: clamp(3rem, 8vw, 5rem); }
+  :global(html.tabs-ready) .lane + .lane { margin-top: 0; }
+  .lane[hidden] { display: none; }
+  h2 { font-family: var(--display); font-weight: 800; font-size: clamp(2.2rem, 6vw, 3.8rem); line-height: 1; margin: 0 0 1.2rem; }
+  .lede { max-width: 40rem; margin: 0 auto 2rem; font-style: italic; font-size: clamp(1.15rem, 1.6vw, 1.35rem); }
+  .package { text-align: left; margin: 0 auto 2rem; padding: clamp(1.3rem, 4vw, 2.2rem); background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; }
+  .package h3 { font-family: var(--display); font-weight: 800; font-size: 1.6rem; margin: 0 0 1rem; }
+  .package ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; font-family: var(--type); font-size: .98rem; line-height: 1.5; }
+  .package li { padding-left: 1.2rem; position: relative; }
+  .package li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; background: var(--red); border-radius: 50%; }
+  .cta { margin: 0; }
+</style>

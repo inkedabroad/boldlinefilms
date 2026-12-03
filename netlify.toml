@@ -23,10 +23,6 @@
   to = "/portfolio/"
   status = 301
 [[redirects]]
-  from = "/work-with-me"
-  to = "/contact/"
-  status = 301
-[[redirects]]
   from = "/services/*"
   to = "/contact/"
   status = 301
