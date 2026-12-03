@@ -1,7 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
+import FilmGrid from '../components/FilmGrid.astro';
 import { lanes } from '../data/work';
+import { conventions } from '../data/films';
+import { site } from '../data/site';
+// Finished work shown as examples inside each tab. Studios and freelance fill in as Dakota films samples.
+const examples: Record<string, typeof conventions> = { conventions };
 ---
 <Base title="Work With Me" description="Work with Dakota Weik: conventions, studios and other freelance work.">
   <PageHead title="Work With Me" />
@@ -20,9 +25,35 @@ import { lanes } from '../data/work';
           <ul>{lane.includes.map((line) => <li>{line}</li>)}</ul>
         </div>
       )}
-      <p class="cta"><a class="button" href={`/contact/?for=${lane.id}`}>Contact me</a></p>
+      <p class="cta"><a class="button" href="#call" data-call={lane.id}>Set up a call</a></p>
+      {examples[lane.id]?.length > 0 && <div class="examples"><FilmGrid films={examples[lane.id]} /></div>}
     </section>
   ))}
+
+  <section class="call" id="call" aria-labelledby="call-h">
+    <hr class="rule" /><h2 id="call-h">Set Up a Call</h2><hr class="rule" />
+    <form name="call" method="POST" action="/thanks/" data-netlify="true" netlify-honeypot="company_site" id="call-form" data-email={site.email} novalidate>
+      <input type="hidden" name="form-name" value="call" />
+      <input type="hidden" name="subject" value="Call request from inkedabroadfilm.com" />
+      <p class="trap" aria-hidden="true"><label>Leave this empty <input name="company_site" tabindex="-1" autocomplete="off" /></label></p>
+      <div class="pair">
+        <label class="field">Name<input name="name" required autocomplete="name" maxlength="120" /></label>
+        <label class="field">Email<input type="email" name="email" required autocomplete="email" inputmode="email" maxlength="160" /></label>
+      </div>
+      <div class="pair">
+        <label class="field">Phone<input type="tel" name="phone" autocomplete="tel" inputmode="tel" maxlength="40" /></label>
+        <label class="field">Type of work
+          <select name="work_type" id="work_type">
+            {lanes.map((lane) => <option value={lane.label}>{lane.label}</option>)}
+          </select>
+        </label>
+      </div>
+      <label class="field">Best days and times for a call<input name="call_times" maxlength="200" /></label>
+      <label class="field">About your project<textarea name="project" rows="5" maxlength="5000"></textarea></label>
+      <p class="status" id="call-status" role="alert" hidden></p>
+      <button type="submit" class="button">Request a call</button>
+    </form>
+  </section>
 </Base>
 
 <script>
@@ -47,9 +78,37 @@ import { lanes } from '../data/work';
       history.replaceState(null, '', `#${next}`); show(next, true);
     });
   });
+  // Each tab's button carries its type of work down to the call form.
+  const workType = document.getElementById('work_type') as HTMLSelectElement;
+  document.querySelectorAll<HTMLAnchorElement>('[data-call]').forEach((link) => link.addEventListener('click', () => {
+    const lane = document.getElementById(link.dataset.call!)?.querySelector('h2')?.textContent;
+    if (lane) workType.value = lane;
+  }));
+
+  const form = document.getElementById('call-form') as HTMLFormElement;
+  const status = document.getElementById('call-status') as HTMLParagraphElement;
+  const send = form.querySelector('button') as HTMLButtonElement;
+  const fail = (message: string) => { status.textContent = message; status.hidden = false; send.disabled = false; send.textContent = 'Request a call'; };
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    status.hidden = true;
+    form.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
+    const invalid = [...form.querySelectorAll<HTMLInputElement>('input[required]')].filter((el) => !el.checkValidity());
+    if (invalid.length) { invalid.forEach((el) => el.closest('label')?.classList.add('invalid')); invalid[0].focus(); return fail('Please fill in your name and a valid email.'); }
+    send.disabled = true; send.textContent = 'Sending';
+    try {
+      const response = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(form) as any).toString() });
+      if (!response.ok) throw new Error(`Form endpoint returned ${response.status}`);
+      location.assign('/thanks/');
+    } catch {
+      fail(`Your request did not send. Everything you typed is still here. Try again, or email ${form.dataset.email}.`);
+    }
+  });
+
   document.documentElement.classList.add('tabs-ready');
-  show(location.hash.slice(1));
-  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+  const fromHash = () => { const id = location.hash.slice(1); if (id !== 'call') show(id); };
+  if (location.hash !== '#call') show(location.hash.slice(1)); else show('');
+  window.addEventListener('hashchange', fromHash);
 </script>
 
 <style>
@@ -70,4 +129,20 @@ import { lanes } from '../data/work';
   .package li { padding-left: 1.2rem; position: relative; }
   .package li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; background: var(--red); border-radius: 50%; }
   .cta { margin: 0; }
+  .examples { margin-top: clamp(2.2rem, 5vw, 3.2rem); text-align: left; }
+  .lane:has(.examples) { max-width: none; }
+  .call { margin-top: clamp(3rem, 8vw, 5rem); scroll-margin-top: 1rem; }
+  .call h2 { margin: .9rem 0 1rem; text-align: center; }
+  form { display: grid; gap: 1.3rem; max-width: 760px; margin: 2.2rem auto 0; padding: clamp(1.3rem, 4vw, 2.6rem); background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.2rem; }
+  .field { display: grid; gap: .45rem; font-family: var(--type); font-size: .86rem; letter-spacing: .08em; text-transform: uppercase; min-width: 0; }
+  .field input, .field select, textarea { width: 100%; min-width: 0; min-height: 48px; font: 400 1.08rem/1.4 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink); background: #fffdf6; border: 1px solid var(--ink); border-radius: 10px; padding: .8rem .9rem; -webkit-appearance: none; appearance: none; }
+  .field select { background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%); background-position: calc(100% - 21px) 50%, calc(100% - 15px) 50%; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 2.6rem; }
+  textarea { resize: vertical; }
+  .field input:focus, .field select:focus, textarea:focus { outline: 2px solid var(--red); outline-offset: 1px; }
+  .invalid input { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+  .status { margin: 0; padding: .8rem 1rem; border: 1px solid var(--red); border-radius: 10px; color: var(--red); font-family: var(--type); font-size: .92rem; }
+  .trap { position: absolute; left: -9999px; }
+  form .button { justify-self: start; }
+  @media (max-width: 600px) { .pair { grid-template-columns: minmax(0, 1fr); } form .button { justify-self: stretch; } }
 </style>
