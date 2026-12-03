@@ -206,3 +206,23 @@ body:has(.dakotaLinkPage) .pageTransitionWrapFabSafe { padding-bottom: 0 !import
 .dakotaLinkPage .dakotaSectionTitle { margin-bottom: 16px; }
 @media (max-width: 359px) { .dakotaLinkPage { --dakota-title: 500 16px/1.25 'Alegreya SC', 'Alegreya', serif; } .dakotaLinkPage .dakotaMainCard, .dakotaLinkPage .dakotaMainCard.dakotaLogoCard, .dakotaLinkPage .dakotaMainCard:has(.dakotaTitleArt) { grid-template-columns: 64px minmax(0,1fr); } .dakotaLinkPage .dakotaMainCard .dakotaBrandLogo, .dakotaLinkPage .dakotaTitleArt { width: 64px; height: 50px; } }
 .dakotaLinkPage .dakotaMainCard:has(.dakotaTitleArt) small { margin-top: 6px; }
+
+/* December 2026, Dakota's request: the main link cards become cream buttons so they read clearly on the black page.
+   Each logo keeps its dark tile, since the artwork was drawn for a dark ground. */
+.dakotaLinkPage { --dakota-cream: #F3EAD6; --dakota-ink: #1F1C17; }
+.dakotaLinkPage .dakotaMainCard,
+.dakotaLinkPage .dakotaMainCardFeatured,
+.dakotaLinkPage .dakotaWorkCard { background: var(--dakota-cream); border: 1px solid var(--dakota-cream); box-shadow: 0 6px 22px rgba(0,0,0,.55); }
+.dakotaLinkPage .dakotaMainCard strong { color: var(--dakota-ink); text-shadow: none; font-weight: 700; }
+.dakotaLinkPage .dakotaMainCard small,
+.dakotaLinkPage .dakotaLogoCard small,
+.dakotaLinkPage .dakotaCardPending small { color: #4E473B; font-weight: 400; }
+.dakotaLinkPage .dakotaCardCredit { color: #7A2E22; }
+.dakotaLinkPage .dakotaMainCard .dakotaBrandLogo,
+.dakotaLinkPage .dakotaMainCard .dakotaTitleArt { box-sizing: border-box; padding: 8px; border-radius: 14px; background: #000; object-fit: contain; mix-blend-mode: normal; }
+.dakotaLinkPage .dakotaWorkCard { border: 2px solid var(--dakota-gold); }
+.dakotaLinkPage .dakotaWorkCard .dakotaGo { background: var(--dakota-ink); color: var(--dakota-cream); }
+.dakotaLinkPage .dakotaCardPending .dakotaPendingTag { border-color: rgba(31,28,23,.45); color: var(--dakota-ink); }
+@media (hover: hover) {
+  .dakotaLinkPage a.dakotaMainCard:hover { background: #FBF5E6; border-color: var(--dakota-gold); box-shadow: 0 8px 26px rgba(0,0,0,.6); }
+}
