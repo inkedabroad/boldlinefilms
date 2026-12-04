@@ -1,0 +1,133 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { kits } from '../../data/outreach';
+import { site } from '../../data/site';
+---
+<Base title="Outreach Kit" description="Private outreach kit.">
+  <meta slot="head" name="robots" content="noindex, nofollow" />
+  <PageHead title="Outreach Kit" />
+  <div class="kit" data-kits={JSON.stringify(kits)} data-site={site.url}>
+    <div class="panel">
+      <label class="field">Type of work
+        <select id="kit">{kits.map((kit) => <option value={kit.id}>{kit.label}</option>)}</select>
+      </label>
+    </div>
+
+    <section class="panel" aria-labelledby="links-h">
+      <h2 id="links-h">Links to share</h2>
+      <ul id="links" class="links"></ul>
+    </section>
+
+    <section class="panel" aria-labelledby="who-h">
+      <h2 id="who-h">Who it goes to</h2>
+      <div class="pair">
+        <label class="field">Their name<input id="name" autocomplete="off" maxlength="80" /></label>
+        <label class="field"><span id="target-label">Convention name</span><input id="target" autocomplete="off" maxlength="120" /></label>
+      </div>
+      <div class="pair">
+        <label class="field">Year<input id="year" inputmode="numeric" maxlength="4" /></label>
+        <label class="field">Their email<input id="to" type="email" autocomplete="off" inputmode="email" maxlength="160" /></label>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="email-h">
+      <h2 id="email-h">Email</h2>
+      <p class="subject"><span>Subject</span><strong id="subject"></strong></p>
+      <pre id="email" class="text" tabindex="0"></pre>
+      <div class="actions">
+        <button type="button" class="button" data-copy="email">Copy email</button>
+        <button type="button" class="button ghost" data-copy="subject">Copy subject</button>
+        <a class="button ghost" id="mailto" href="#">Open in Mail</a>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="dm-h">
+      <h2 id="dm-h">DM</h2>
+      <pre id="dm" class="text" tabindex="0"></pre>
+      <div class="actions"><button type="button" class="button" data-copy="dm">Copy DM</button></div>
+    </section>
+    <p class="toast" id="toast" role="status" aria-live="polite"></p>
+  </div>
+</Base>
+
+<script>
+  interface Kit { id: string; label: string; target: string; links: { label: string; note: string; path: string }[]; subject: string; email: string; dm: string; }
+  const root = document.querySelector<HTMLElement>('.kit')!;
+  const kits: Kit[] = JSON.parse(root.dataset.kits!);
+  const origin = root.dataset.site!;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const kitOf = () => kits.find((kit) => kit.id === $<HTMLSelectElement>('kit').value) ?? kits[0];
+  const value = (id: string) => $<HTMLInputElement>(id).value.trim();
+  const say = (text: string) => { const toast = $('toast'); toast.textContent = text; toast.classList.add('on'); setTimeout(() => toast.classList.remove('on'), 1800); };
+  const copy = async (text: string, done: string) => {
+    try { await navigator.clipboard.writeText(text); say(done); }
+    catch { say('Press and hold the text to copy it.'); }
+  };
+
+  /** Swap the placeholders for what Dakota typed. Blank fields keep their bracket so the gap is easy to spot. */
+  function fill(template: string, kit: Kit) {
+    return template
+      .replaceAll('[Name]', value('name') || '[Name]')
+      .replaceAll('[Convention]', value('target') || `[${kit.target}]`)
+      .replaceAll('[Year]', value('year') || String(new Date().getFullYear() + 1))
+      .replaceAll('[Link]', `${origin}${kit.links[0].path}`.replace('https://', ''));
+  }
+
+  function render() {
+    const kit = kitOf();
+    $('target-label').textContent = kit.target;
+    $('links').replaceChildren(...kit.links.map((link) => {
+      const li = document.createElement('li');
+      const text = document.createElement('span');
+      const name = document.createElement('strong'); name.textContent = link.label;
+      const note = document.createElement('small'); note.textContent = link.note;
+      text.append(name, note);
+      const open = document.createElement('a'); open.className = 'button ghost'; open.href = link.path; open.target = '_blank'; open.rel = 'noopener'; open.textContent = 'Open';
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'button'; button.textContent = 'Copy link';
+      button.addEventListener('click', () => copy(`${origin}${link.path}`, `${link.label} link copied.`));
+      li.append(text, open, button); return li;
+    }));
+    const subject = fill(kit.subject, kit), email = fill(kit.email, kit);
+    $('subject').textContent = subject; $('email').textContent = email; $('dm').textContent = fill(kit.dm, kit);
+    $<HTMLAnchorElement>('mailto').href = `mailto:${value("to")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(email)}`;
+  }
+
+  root.querySelectorAll('input, select').forEach((el) => el.addEventListener('input', render));
+  root.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => button.addEventListener('click', () => {
+    const what = button.dataset.copy!;
+    copy($(what).textContent ?? '', what === 'dm' ? 'DM copied.' : what === 'subject' ? 'Subject copied.' : 'Email copied.');
+  }));
+  render();
+</script>
+
+<style>
+  .kit { max-width: 760px; margin: 0 auto; display: grid; gap: 1.4rem; }
+  .panel { padding: clamp(1.2rem, 4vw, 2rem); background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; display: grid; gap: 1.1rem; min-width: 0; }
+  h2 { font-family: var(--display); font-weight: 800; font-size: clamp(1.5rem, 3.4vw, 2rem); line-height: 1.1; margin: 0; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.1rem; }
+  .field { display: grid; gap: .45rem; font-family: var(--type); font-size: .86rem; letter-spacing: .08em; text-transform: uppercase; min-width: 0; }
+  .field input, .field select { width: 100%; min-width: 0; min-height: 48px; font: 400 1.08rem/1.4 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink); background: #fffdf6; border: 1px solid var(--ink); border-radius: 10px; padding: .7rem .9rem; -webkit-appearance: none; appearance: none; }
+  .field select { background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%); background-position: calc(100% - 21px) 50%, calc(100% - 15px) 50%; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 2.6rem; }
+  .field input:focus, .field select:focus { outline: 2px solid var(--red); outline-offset: 1px; }
+  .links { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
+  .links :global(li) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .7rem; align-items: center; padding-top: .9rem; border-top: 1px solid var(--ink); }
+  .links :global(li span) { display: grid; gap: .15rem; min-width: 0; }
+  .links :global(strong) { font-family: var(--display); font-weight: 700; font-size: 1.2rem; line-height: 1.2; }
+  .links :global(small) { font-family: var(--type); font-size: .84rem; color: var(--ink-2); }
+  .subject { margin: 0; display: grid; gap: .3rem; }
+  .subject span { font-family: var(--type); font-size: .8rem; letter-spacing: .1em; text-transform: uppercase; color: var(--red); }
+  .subject strong { font-size: 1.15rem; overflow-wrap: anywhere; }
+  .text { margin: 0; padding: 1rem 1.1rem; background: #fffdf6; border: 1px solid var(--ink); border-radius: 10px; font: 400 1.05rem/1.55 var(--body); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+  .actions { display: flex; flex-wrap: wrap; gap: .7rem; }
+  .kit :global(.button) { min-height: 48px; cursor: pointer; }
+  .kit :global(.button.ghost) { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+  .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; padding: .8rem 1.2rem; background: var(--ink); color: var(--paper-2); border-radius: 999px; font-family: var(--type); font-size: .9rem; opacity: 0; pointer-events: none; transition: opacity .15s ease; max-width: calc(100vw - 32px); text-align: center; }
+  .toast.on { opacity: 1; }
+  @media (max-width: 600px) {
+    .pair { grid-template-columns: minmax(0, 1fr); }
+    .links :global(li) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .links :global(li span) { grid-column: 1 / -1; }
+    .actions :global(.button) { flex: 1 1 100%; justify-content: center; }
+  }
+</style>
