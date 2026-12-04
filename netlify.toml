@@ -66,6 +66,17 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
 
+[[redirects]]
+  from = "/menu/kit-5f15f9ec/*"
+  to = "/kit/"
+  status = 301
+
+# The outreach kit stays out of search
+[[headers]]
+  for = "/kit/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 # Private menu pages stay out of search
 [[headers]]
   for = "/menu/*"
