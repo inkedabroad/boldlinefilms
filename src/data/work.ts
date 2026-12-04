@@ -27,6 +27,20 @@ export const lanes: Lane[] = [
       },
     ],
   },
-  { id: 'studios', label: 'Studios', packages: [] },
+  {
+    id: 'studios', label: 'Studios',
+    // Dakota's wording, December 4, 2026.
+    packages: [{ name: 'Studio Package', lede: "I film, edit and deliver all social content to you for a full month's worth of promo.", includes: [
+      "I'll capture the whole studio",
+      'A cinematic video of the shop',
+      'Interview with each artist and their style for social media, 4 max',
+      'A collaboration post with my Inked Abroad page talking about the shop, with my narration over top',
+      "Film the founder's story clip",
+      '10 photos for the shop to post',
+      '4 carousels',
+      'Help the shop create a style for their page',
+      'Help with social media strategy after, so you know how to promote yourselves afterward',
+    ] }],
+  },
   { id: 'freelance', label: 'Other Freelance Work', packages: [] },
 ];

@@ -13,7 +13,21 @@ export interface Package { name: string; price?: string; lede?: string; includes
 export interface Offer { slug: string; title: string; intro?: string; items: MenuItem[]; packages?: Package[]; /** Let the client tick more than one package. */ multi?: boolean; notes?: string[]; reach?: { total: string; views: string; stats: Stat[] }; }
 
 export const offers: Offer[] = [
-  { slug: 'tattoo-shops-ee8a909e', title: 'Tattoo Shops', items: [] },
+  {
+    slug: 'tattoo-shops-ee8a909e', title: 'Studios', items: [],
+    // Dakota's wording and prices, December 4, 2026.
+    packages: [{ name: 'Studio Package', price: '$1,500', lede: "I film, edit and deliver all social content to you for a full month's worth of promo.", includes: [
+      "I'll capture the whole studio",
+      'A cinematic video of the shop',
+      'Interview with each artist and their style for social media, 4 max, $250 for each extra',
+      'A collaboration post with my Inked Abroad page talking about the shop, with my narration over top',
+      "Film the founder's story clip",
+      '10 photos for the shop to post',
+      '4 carousels',
+      'Help the shop create a style for their page',
+      'Help with social media strategy after, so you know how to promote yourselves afterward',
+    ] }],
+  },
   {
     slug: 'conventions-272f92c7', title: 'Conventions', items: [], multi: true,
     // Dakota's wording and prices, December 4, 2026.
