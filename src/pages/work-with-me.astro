@@ -19,10 +19,15 @@ const examples: Record<string, typeof conventions> = { conventions };
     <section class="lane" id={lane.id} role="tabpanel" aria-labelledby={`tab-${lane.id}`} data-first={i === 0 ? '' : undefined}>
       <h2>{lane.label}</h2>
       {lane.lede && <p class="lede">{lane.lede}</p>}
-      {lane.includes.length > 0 && (
-        <div class="package">
-          {lane.packageName && <h3>{lane.packageName}</h3>}
-          <ul>{lane.includes.map((line) => <li>{line}</li>)}</ul>
+      {lane.packages.length > 0 && (
+        <div class="packages">
+          {lane.packages.map((pack) => (
+            <div class="package">
+              <h3>{pack.name}</h3>
+              {pack.lede && <p>{pack.lede}</p>}
+              {pack.includes.length > 0 && <ul>{pack.includes.map((line) => <li>{line}</li>)}</ul>}
+            </div>
+          ))}
         </div>
       )}
       <p class="cta"><a class="button" href="#call" data-call={lane.id}>Set up a call</a></p>
@@ -123,8 +128,11 @@ const examples: Record<string, typeof conventions> = { conventions };
   .lane[hidden] { display: none; }
   h2 { font-family: var(--display); font-weight: 800; font-size: clamp(2.2rem, 6vw, 3.8rem); line-height: 1; margin: 0 0 1.2rem; }
   .lede { max-width: 40rem; margin: 0 auto 2rem; font-style: italic; font-size: clamp(1.15rem, 1.6vw, 1.35rem); }
-  .package { text-align: left; margin: 0 auto 2rem; padding: clamp(1.3rem, 4vw, 2.2rem); background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; }
-  .package h3 { font-family: var(--display); font-weight: 800; font-size: 1.6rem; margin: 0 0 1rem; }
+  .packages { display: grid; gap: 1.2rem; max-width: 760px; margin: 0 auto 2rem; }
+  .package p { margin: 0; font-size: 1.1rem; line-height: 1.5; }
+  .package p + ul { margin-top: 1rem; }
+  .package { text-align: left; margin: 0; padding: clamp(1.3rem, 4vw, 2.2rem); background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; }
+  .package h3 { font-family: var(--display); font-weight: 800; font-size: 1.6rem; margin: 0 0 .8rem; }
   .package ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; font-family: var(--type); font-size: .98rem; line-height: 1.5; }
   .package li { padding-left: 1.2rem; position: relative; }
   .package li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; background: var(--red); border-radius: 50%; }

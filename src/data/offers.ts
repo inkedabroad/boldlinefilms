@@ -9,12 +9,30 @@
  */
 export interface MenuItem { name: string; detail?: string; }
 export interface Stat { place: string; followers: string; views: string; }
-export interface Package { name: string; price?: string; includes: string[]; }
-export interface Offer { slug: string; title: string; intro?: string; items: MenuItem[]; packages?: Package[]; notes?: string[]; reach?: { total: string; views: string; stats: Stat[] }; }
+export interface Package { name: string; price?: string; lede?: string; includes: string[]; }
+export interface Offer { slug: string; title: string; intro?: string; items: MenuItem[]; packages?: Package[]; /** Let the client tick more than one package. */ multi?: boolean; notes?: string[]; reach?: { total: string; views: string; stats: Stat[] }; }
 
 export const offers: Offer[] = [
   { slug: 'tattoo-shops-ee8a909e', title: 'Tattoo Shops', items: [] },
-  { slug: 'conventions-272f92c7', title: 'Conventions', items: [] },
+  {
+    slug: 'conventions-272f92c7', title: 'Conventions', items: [], multi: true,
+    // Dakota's wording and prices, December 4, 2026.
+    packages: [
+      { name: 'Host and MC', price: '$2,500', lede: 'I can host and MC the event. I have been the MC for Lugano Royal before.', includes: [] },
+      {
+        name: 'Film Package', price: '$6,500',
+        includes: [
+          'Film all three days, capture your content for you and share the footage with you',
+          'One promo about the event beforehand',
+          'A mini skit about the event beforehand',
+          'A post reflection video on the artists there and my experience',
+          'A cinematic recap of my time there',
+          'Story posts leading up',
+          'Flights and hotel on top',
+        ],
+      },
+    ],
+  },
   {
     slug: 'local-business-36cdc4ab', title: 'Local Business',
     // From Dakota's local business brief, December 2026.

@@ -28,13 +28,14 @@ const gear = equipment.length ? equipment : preview ? ['Sample camera', 'Sample 
 
     {packages.length > 0 ? (
       <fieldset>
-        <legend>Choose your package</legend>
+        <legend>{offer.multi ? 'Choose what you want' : 'Choose your package'}</legend>
         <div class="packages">
           {packages.map((pack) => (
             <label class="package">
-              <input type="radio" name="choices" value={pack.name} />
+              <input type={offer.multi ? 'checkbox' : 'radio'} name="choices" value={pack.name} />
               <span class="head"><span class="dot" aria-hidden="true"></span><strong>{pack.name}</strong>{pack.price && <span class="price">{pack.price}</span>}</span>
-              <ul>{pack.includes.map((line) => <li>{line}</li>)}</ul>
+              {pack.lede && <p class="pack-lede">{pack.lede}</p>}
+              {pack.includes.length > 0 && <ul>{pack.includes.map((line) => <li>{line}</li>)}</ul>}
             </label>
           ))}
         </div>
@@ -102,7 +103,7 @@ const gear = equipment.length ? equipment : preview ? ['Sample camera', 'Sample 
     event.preventDefault();
     status.hidden = true;
     form.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
-    if (!form.querySelector('input[name=choices]:checked')) return fail(form.querySelector('input[type=radio][name=choices]') ? 'Choose a package.' : 'Choose at least one item.');
+    if (!form.querySelector('input[name=choices]:checked')) return fail(form.querySelector('.package') ? 'Choose a package.' : 'Choose at least one item.');
     const invalid = [...form.querySelectorAll<HTMLInputElement>('input[required]')].filter((el) => !el.checkValidity());
     if (invalid.length) {
       invalid.forEach((el) => el.closest('label')?.classList.add('invalid'));
@@ -162,6 +163,7 @@ const gear = equipment.length ? equipment : preview ? ['Sample camera', 'Sample 
   .package input:checked + .head .dot { border-color: var(--red); background: radial-gradient(circle, var(--red) 0 45%, #fffdf6 50%); }
   .head strong { font-family: var(--display); font-weight: 800; font-size: 1.5rem; line-height: 1.1; flex: 1; min-width: 0; }
   .price { font-family: var(--display); font-weight: 800; font-size: 1.5rem; color: var(--red); }
+  .pack-lede { margin: .8rem 0 0; font-size: 1.05rem; line-height: 1.5; }
   .package ul { list-style: none; margin: .9rem 0 0; padding: 0; display: grid; gap: .5rem; font-family: var(--type); font-size: .92rem; line-height: 1.5; color: var(--ink-2); }
   .package li { padding-left: 1.1rem; position: relative; }
   .package li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; background: var(--red); border-radius: 50%; }
