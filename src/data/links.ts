@@ -32,7 +32,7 @@ export const shelf = [
 export interface LinkCard { title: string; line?: string; href?: string; tag?: string; lead?: boolean; }
 export const cards: LinkCard[] = [
   { title: 'MY LIFE & WORK', line: 'My projects, travels, photography and journal.', href: '/', lead: true },
-  { title: 'THE HALLS OF INK', line: "Find the world's best tattoo artists.", tag: 'Under construction' },
+  { title: 'THE HALLS OF INK', line: "Find the world's best tattoo artists.", href: 'https://hallsofinkarchives.com' },
   { title: 'LIFE BEYOND INK', line: 'My film series', href: 'https://lifebeyondinkseries.com' },
   { title: 'TATTOO STORIES', line: 'Exploring humanity through tattooing.', href: '/tattoo-stories/' },
   { title: 'WORK WITH ME', line: 'Filmmaking and creative partnerships.', href: '/work-with-me/' },
