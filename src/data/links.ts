@@ -40,3 +40,9 @@ export const cards: LinkCard[] = [
   { title: 'WORK WITH ME', line: 'Filmmaking and creative partnerships.', href: '/work-with-me/' },
   { title: 'MERCH & PRINTS', line: 'Artwork and personal collections.', tag: 'Coming soon' },
 ];
+
+/**
+ * Countries strip under the masthead on the link page. Preview list only, taken from places already on the site.
+ * Dakota supplies the real list and order.
+ */
+export const countries: string[] = ['Philippines', 'Romania', 'France', 'England', 'Northern Ireland', 'Germany', 'United States'];

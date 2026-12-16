@@ -7,7 +7,7 @@ import boxImage from '../assets/links/artist-box.webp';
 import picklesLogo from '../assets/links/dr-pickles-logo.webp';
 import ezLogo from '../assets/links/ez-tattoo-logo.webp';
 import muroLogo from '../assets/links/murostar-logo.png';
-import { socials, artistBox, drPickles, ezTattoo, murostar, shelf, cards } from '../data/links';
+import { socials, artistBox, drPickles, ezTattoo, murostar, shelf, cards, countries } from '../data/links';
 import { lifeBeyondInk, conventions, posterOf } from '../data/films';
 import { site } from '../data/site';
 
@@ -25,6 +25,14 @@ const outside = (href: string) => href.startsWith('http');
       <h1>{site.name}</h1>
       <p class="roles">Tattoo Ethnographer / Filmmaker</p>
       <hr class="rule" />
+      {countries.length > 0 && (
+        <div class="ticker" role="group" aria-label={`Countries Dakota has worked in: ${countries.join(', ')}`}>
+          <div class="track" aria-hidden="true">
+            {[0, 1].map(() => countries.map((c) => <span class="stop">{c}<i>★</i></span>))}
+          </div>
+        </div>
+        <hr class="rule" />
+      )}
       <Image class="portrait" src={portrait} alt="Dakota in the rice terraces" widths={[360, 640, 900]} sizes="(max-width: 520px) 62vw, 300px" loading="eager" fetchpriority="high" />
       <nav class="socials" aria-label="Dakota on social media">
         {socials.map((s) => (
