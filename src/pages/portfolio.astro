@@ -12,7 +12,8 @@ const sections = [['films', 'Films'], ['conventions', 'Conventions'], ['promos',
 <Base title="Portfolio">
   <PageHead title="Portfolio" />
   <nav class="jump" aria-label="Portfolio sections">
-    {sections.map(([id, label]) => <a href={`#${id}`}>{label}</a>)}
+    <a href="#all" data-show="all" aria-current="true">All</a>
+    {sections.map(([id, label]) => <a href={`#${id}`} data-show={id}>{label}</a>)}
   </nav>
 
   <section id="films" aria-labelledby="films-h">
@@ -37,12 +38,30 @@ const sections = [['films', 'Films'], ['conventions', 'Conventions'], ['promos',
     <div class="videos">{minis.map((film) => <VideoCard film={film} />)}</div>
   </section>
 </Base>
+<script>
+  // The buttons filter the page: tapping one shows that group alone, right where the visitor is. "All" brings everything back.
+  const buttons = [...document.querySelectorAll<HTMLAnchorElement>('.jump a')];
+  const groups = [...document.querySelectorAll<HTMLElement>('main section[id]')];
+  function show(which: string) {
+    const known = which === 'all' || groups.some((g) => g.id === which) ? which : 'all';
+    groups.forEach((group) => { group.hidden = known !== 'all' && group.id !== known; });
+    buttons.forEach((button) => { if (button.dataset.show === known) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); });
+  }
+  buttons.forEach((button) => button.addEventListener('click', (event) => {
+    event.preventDefault();
+    show(button.dataset.show!);
+    history.replaceState(null, '', button.dataset.show === 'all' ? location.pathname : `#${button.dataset.show}`);
+  }));
+  // A link such as /portfolio/#conventions opens with that group showing.
+  if (location.hash.length > 1) { show(location.hash.slice(1)); window.scrollTo(0, 0); }
+</script>
 <style>
   .jump { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem .8rem; margin: 0 0 clamp(2rem, 5vw, 3rem); }
   .jump a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.1rem; border: 1px solid var(--ink); border-radius: 999px; font-family: var(--type); font-size: .86rem; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; background: var(--paper-2); }
-  .jump a:hover { background: var(--ink); color: var(--paper-2); }
+  .jump a:hover, .jump a[aria-current] { background: var(--ink); color: var(--paper-2); }
+  section[hidden] { display: none; }
+  section:not([hidden]) ~ section:not([hidden]) { margin-top: clamp(3rem, 8vw, 5rem); }
   section { scroll-margin-top: 1rem; }
-  section + section { margin-top: clamp(3rem, 8vw, 5rem); }
   h2 { font-family: var(--display); font-weight: 800; font-size: clamp(2.2rem, 6vw, 3.8rem); line-height: 1; text-align: center; margin: .9rem 0 1rem; }
   .lede { max-width: 40rem; margin: 1.4rem auto 2.2rem; text-align: center; font-style: italic; font-size: clamp(1.15rem, 1.6vw, 1.35rem); }
   .videos { margin-top: 2.2rem; display: grid; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(2rem, 4vw, 3rem) clamp(1.2rem, 3vw, 2.4rem); }
