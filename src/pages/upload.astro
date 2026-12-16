@@ -1,10 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
+import { allCountries } from '../data/countries';
+import { journalFilms } from '../data/journal';
 ---
-<Base title="Upload">
+<Base title="Journal desk">
   <meta slot="head" name="robots" content="noindex, nofollow" />
-  <PageHead title="Upload" />
+  <PageHead title="Journal desk" />
 
   <form id="login" class="panel">
     <label>Password<input type="password" id="password" autocomplete="current-password" required /></label>
@@ -15,47 +17,70 @@ import PageHead from '../components/PageHead.astro';
   <div id="studio" hidden>
     <form id="entry" class="panel">
       <h2 id="entry-title">New entry</h2>
-      <fieldset class="kinds">
-        <legend>This goes on</legend>
-        <label><input type="radio" name="kind" value="photos" checked /> Photos</label>
-        <label><input type="radio" name="kind" value="writing" /> Writing</label>
-      </fieldset>
       <label>Title<input id="title" maxlength="160" /></label>
-      <label>Place<input id="place" maxlength="140" placeholder="Buscalan, Philippines" /></label>
-      <label>When<input id="date" type="month" /></label>
-      <label><span id="story-label">My experience</span><textarea id="story" rows="10" maxlength="60000"></textarea></label>
-      <label class="pick">Photos<input id="files" type="file" accept="image/*" multiple /></label>
+      <label>Date<input id="date" type="date" /></label>
+      <label>Country
+        <select id="country">
+          <option value="">No country</option>
+          {allCountries.map((c) => <option value={c.code}>{c.name}</option>)}
+        </select>
+      </label>
+      <label>City<input id="city" maxlength="140" /></label>
+      <label>Writing<textarea id="story" rows="10" maxlength="60000"></textarea></label>
+      <label class="pick">Photographs<input id="files" type="file" accept="image/*" multiple /></label>
       <ul id="thumbs" class="thumbs"></ul>
+      <details class="films">
+        <summary>Link my films</summary>
+        <div class="checks">
+          {journalFilms.map((film) => <label class="check"><input type="checkbox" name="film" value={film.id} /> {film.title}</label>)}
+        </div>
+      </details>
       <p class="status" id="entry-status" role="status" hidden></p>
       <div class="row">
-        <button type="submit" class="button" id="save">Publish</button>
+        <button type="submit" class="button" id="publish" data-status="published">Publish</button>
+        <button type="submit" class="button quiet" id="draft" data-status="draft">Save as draft</button>
         <button type="button" class="plain" id="cancel" hidden>Cancel edit</button>
       </div>
     </form>
 
-    <h2 class="list-title">Published</h2>
+    <h2 class="list-title">Entries</h2>
     <ul id="entries" class="entries"></ul>
+
+    <section class="panel visited">
+      <h2>Countries I have been to</h2>
+      <p class="tally" id="tally"></p>
+      <div class="row">
+        <select id="add-country" aria-label="Country to add">
+          <option value="">Choose a country</option>
+          {allCountries.map((c) => <option value={c.code}>{c.name}</option>)}
+        </select>
+        <button type="button" class="button" id="add">Add</button>
+      </div>
+      <p class="status" id="country-status" role="status" hidden></p>
+      <ul id="visited" class="chips"></ul>
+    </section>
   </div>
 </Base>
 
 <script>
-  interface Photo { id: string; w: number; h: number; }
-  interface Entry { id: string; kind: 'photos' | 'writing'; title: string; place: string; date: string; story: string; photos: Photo[]; }
+  interface Photo { id: string; w: number; h: number; caption?: string; }
+  interface Entry { id: string; title: string; place: string; date: string; story: string; photos: Photo[]; country: string; city: string; status: 'draft' | 'published'; cover: string; films: string[]; }
+  interface Visited { code: string; name: string; }
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const KEY = 'journey-key';
-  const kindOf = () => (document.querySelector<HTMLInputElement>('input[name=kind]:checked')?.value === 'writing' ? 'writing' : 'photos');
-  const setKind = (kind: string) => { document.querySelectorAll<HTMLInputElement>('input[name=kind]').forEach((r) => { r.checked = r.value === kind; }); };
   const MAX_EDGE = 2400;
   let password = '';
   let editing: Entry | null = null;
+  let visited: Visited[] = [];
   /** Photos in the entry being written: already uploaded ones and files waiting to upload. */
-  let draft: Array<{ photo?: Photo; file?: File; url: string; turns: number }> = [];
+  let draft: Array<{ photo?: Photo; file?: File; url: string; turns: number; caption: string; cover: boolean }> = [];
 
   const api = (path: string, init: RequestInit = {}) =>
     fetch(`/api/journey${path}`, { ...init, headers: { ...(init.headers || {}), 'x-journey-key': password } });
   const say = (id: string, message: string, bad = false) => {
     const node = $(id); node.textContent = message; node.hidden = !message; node.classList.toggle('bad', bad);
   };
+  const filmBoxes = () => [...document.querySelectorAll<HTMLInputElement>('input[name=film]')];
 
   /**
    * Shrink a photo to a web sized JPEG in the browser and stand it upright.
@@ -79,52 +104,105 @@ import PageHead from '../components/PageHead.astro';
   }
 
   function drawThumbs() {
+    if (draft.length && !draft.some((d) => d.cover)) draft[0].cover = true;
     $('thumbs').replaceChildren(...draft.map((item, i) => {
       const li = document.createElement('li');
       const img = document.createElement('img'); img.src = item.url; img.alt = ''; img.style.transform = `rotate(${item.turns * 90}deg)`;
+      const caption = document.createElement('input'); caption.type = 'text'; caption.maxLength = 400; caption.placeholder = 'Caption'; caption.value = item.caption; caption.setAttribute('aria-label', `Caption for photograph ${i + 1}`);
+      caption.addEventListener('input', () => { item.caption = caption.value; });
+      const cover = document.createElement('label'); cover.className = 'check';
+      const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'cover'; radio.checked = item.cover;
+      radio.addEventListener('change', () => { draft.forEach((d) => { d.cover = d === item; }); });
+      cover.append(radio, ' Cover');
       const rotate = document.createElement('button'); rotate.type = 'button'; rotate.textContent = 'Rotate';
       rotate.addEventListener('click', () => { item.turns = (item.turns + 1) % 4; img.style.transform = `rotate(${item.turns * 90}deg)`; });
       const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove';
       remove.addEventListener('click', () => { draft.splice(i, 1); drawThumbs(); });
-      li.append(img, rotate, remove); return li;
+      li.append(img, caption, cover, rotate, remove); return li;
     }));
   }
 
+  function setButtons() {
+    const published = editing?.status === 'published';
+    $('publish').textContent = published ? 'Save changes' : 'Publish';
+    $('draft').textContent = published ? 'Move back to draft' : 'Save as draft';
+  }
   function resetForm() {
     editing = null; draft = [];
     ($('entry') as HTMLFormElement).reset();
-    $('entry-title').textContent = 'New entry'; $('save').textContent = 'Publish'; $('cancel').hidden = true;
-    drawThumbs();
+    $('entry-title').textContent = 'New entry'; $('cancel').hidden = true;
+    setButtons(); drawThumbs();
   }
 
-  async function loadEntries() {
-    const data = await fetch('/api/journey').then((r) => r.json());
-    $('entries').replaceChildren(...(data.entries as Entry[]).map((entry) => {
+  function startEdit(entry: Entry) {
+    editing = entry;
+    ($('title') as HTMLInputElement).value = entry.title;
+    // A date saved as a month or a year stays as it is unless a full date is chosen here.
+    ($('date') as HTMLInputElement).value = /^\d{4}-\d{2}-\d{2}$/.test(entry.date) ? entry.date : '';
+    ($('country') as HTMLSelectElement).value = entry.country;
+    ($('city') as HTMLInputElement).value = entry.city;
+    ($('story') as HTMLTextAreaElement).value = entry.story;
+    filmBoxes().forEach((box) => { box.checked = entry.films.includes(box.value); });
+    draft = entry.photos.map((photo) => ({ photo, url: `/api/journey/photo/${photo.id}`, turns: 0, caption: photo.caption ?? '', cover: photo.id === entry.cover }));
+    $('entry-title').textContent = entry.status === 'draft' ? 'Edit draft' : 'Edit entry'; $('cancel').hidden = false;
+    setButtons(); drawThumbs(); $('entry').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function drawEntries(entries: Entry[]) {
+    $('entries').replaceChildren(...entries.map((entry) => {
       const li = document.createElement('li');
-      const img = document.createElement('img'); if (entry.photos[0]) img.src = `/api/journey/photo/${entry.photos[0].id}`; else img.hidden = true; img.alt = ''; img.loading = 'lazy';
+      const first = entry.photos.find((p) => p.id === entry.cover) ?? entry.photos[0];
+      const img = document.createElement('img'); if (first) img.src = `/api/journey/photo/${first.id}`; else img.hidden = true; img.alt = ''; img.loading = 'lazy';
       const text = document.createElement('div');
       const title = document.createElement('strong'); title.textContent = entry.title || entry.place || 'Untitled';
-      const meta = document.createElement('span'); meta.textContent = `${entry.kind === 'writing' ? 'Writing' : 'Photos'} · ${entry.date || 'No date'} · ${entry.photos.length} photo${entry.photos.length === 1 ? '' : 's'}`;
+      const meta = document.createElement('span');
+      const badge = document.createElement('b'); badge.textContent = entry.status === 'draft' ? 'Draft' : 'Published'; badge.className = entry.status;
+      meta.append(badge, ` · ${[entry.place, entry.date].filter(Boolean).join(' · ') || 'No place or date'} · ${entry.photos.length} photo${entry.photos.length === 1 ? '' : 's'}`);
       text.append(title, meta);
       const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Edit';
-      edit.addEventListener('click', () => {
-        editing = entry;
-        setKind(entry.kind); ($('title') as HTMLInputElement).value = entry.title;
-        ($('place') as HTMLInputElement).value = entry.place;
-        ($('date') as HTMLInputElement).value = entry.date.slice(0, 7).length === 7 ? entry.date.slice(0, 7) : '';
-        ($('story') as HTMLTextAreaElement).value = entry.story;
-        draft = entry.photos.map((photo) => ({ photo, url: `/api/journey/photo/${photo.id}`, turns: 0 }));
-        $('entry-title').textContent = 'Edit entry'; $('save').textContent = 'Save changes'; $('cancel').hidden = false;
-        drawThumbs(); $('entry').scrollIntoView({ behavior: 'smooth' });
-      });
+      edit.addEventListener('click', () => startEdit(entry));
       const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Delete'; del.className = 'danger';
       del.addEventListener('click', async () => {
         if (del.dataset.armed !== 'yes') { del.dataset.armed = 'yes'; del.textContent = 'Tap again to delete'; setTimeout(() => { del.dataset.armed = ''; del.textContent = 'Delete'; }, 4000); return; }
         const res = await api(`/entry/${entry.id}`, { method: 'DELETE' });
-        if (res.ok) { if (editing?.id === entry.id) resetForm(); await loadEntries(); } else say('entry-status', 'Delete failed. Try again.', true);
+        if (res.ok) { if (editing?.id === entry.id) resetForm(); await load(); } else say('entry-status', 'Delete failed. Try again.', true);
       });
       li.append(img, text, edit, del); return li;
     }));
+  }
+
+  function drawVisited() {
+    $('tally').textContent = `${visited.length} ${visited.length === 1 ? 'country' : 'countries'}`;
+    $('visited').replaceChildren(...visited.map((c) => {
+      const li = document.createElement('li');
+      const img = document.createElement('img'); img.src = `/flags/${c.code.toLowerCase()}.webp`; img.alt = ''; img.width = 28; img.height = 21; img.loading = 'lazy';
+      const name = document.createElement('span'); name.textContent = c.name;
+      const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove'; remove.setAttribute('aria-label', `Remove ${c.name}`);
+      remove.addEventListener('click', () => {
+        if (remove.dataset.armed !== 'yes') { remove.dataset.armed = 'yes'; remove.textContent = 'Tap again'; setTimeout(() => { remove.dataset.armed = ''; remove.textContent = 'Remove'; }, 4000); return; }
+        void saveVisited(visited.filter((v) => v.code !== c.code).map((v) => v.code), `${c.name} removed.`);
+      });
+      li.append(img, name, remove); return li;
+    }));
+  }
+  async function saveVisited(codes: string[], done: string) {
+    const res = await api('/countries', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ codes }) });
+    if (!res.ok) return say('country-status', (await res.json().catch(() => ({}))).error || 'That could not be saved. Try again.', true);
+    visited = (await res.json()).countries; drawVisited(); say('country-status', `${done} The map and the flags now show ${visited.length}.`);
+  }
+  $('add').addEventListener('click', () => {
+    const select = $('add-country') as HTMLSelectElement; const code = select.value;
+    if (!code) return say('country-status', 'Choose a country first.', true);
+    if (visited.some((v) => v.code === code)) return say('country-status', 'That country is already on your list.');
+    const name = select.selectedOptions[0].textContent || code; select.value = '';
+    void saveVisited([...visited.map((v) => v.code), code], `${name} added.`);
+  });
+
+  async function load() {
+    const res = await api('/all');
+    if (!res.ok) return;
+    const data = await res.json();
+    visited = data.countries; drawEntries(data.entries); drawVisited();
   }
 
   async function unlock(candidate: string): Promise<boolean> {
@@ -133,7 +211,7 @@ import PageHead from '../components/PageHead.astro';
     if (!res.ok) { password = ''; say('login-status', (await res.json().catch(() => ({}))).error || 'Could not unlock.', true); return false; }
     try { sessionStorage.setItem(KEY, candidate); } catch { /* stays unlocked for this page view */ }
     say('login-status', ''); $('login').hidden = true; $('studio').hidden = false;
-    await loadEntries();
+    await load();
     return true;
   }
 
@@ -141,22 +219,23 @@ import PageHead from '../components/PageHead.astro';
   $('cancel').addEventListener('click', resetForm);
   $('files').addEventListener('change', () => {
     const input = $('files') as HTMLInputElement;
-    for (const file of input.files ?? []) draft.push({ file, url: URL.createObjectURL(file), turns: 0 });
+    for (const file of input.files ?? []) draft.push({ file, url: URL.createObjectURL(file), turns: 0, caption: '', cover: false });
     input.value = ''; drawThumbs();
   });
 
   $('entry').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const kind = kindOf();
-    if (kind === 'photos' && draft.length === 0) return say('entry-status', 'Add at least one photo.', true);
-    if (kind === 'writing' && (!($('title') as HTMLInputElement).value.trim() || !($('story') as HTMLTextAreaElement).value.trim())) return say('entry-status', 'A piece of writing needs a title and text.', true);
-    const save = $('save') as HTMLButtonElement; save.disabled = true;
+    const status = ((event as SubmitEvent).submitter as HTMLElement | null)?.dataset.status === 'draft' ? 'draft' : 'published';
+    const title = ($('title') as HTMLInputElement).value.trim(), story = ($('story') as HTMLTextAreaElement).value.trim();
+    if (draft.length === 0 && !story) return say('entry-status', 'Add a photograph or some writing.', true);
+    if (draft.length === 0 && !title) return say('entry-status', 'A piece of writing needs a title.', true);
+    const buttons = [$('publish'), $('draft')] as HTMLButtonElement[]; buttons.forEach((b) => { b.disabled = true; });
     try {
       for (let i = 0; i < draft.length; i++) {
         const item = draft[i];
         if (item.photo && item.turns === 0) continue;
-        say('entry-status', `Uploading photo ${i + 1} of ${draft.length}`);
-        // A new file, or a published photo that was turned and needs saving again.
+        say('entry-status', `Uploading photograph ${i + 1} of ${draft.length}`);
+        // A new file, or a saved photo that was turned and needs saving again.
         const source = item.file ?? await fetch(item.url).then((r) => { if (!r.ok) throw new Error('A photo could not be loaded.'); return r.blob(); });
         const { blob, w, h } = await toJpeg(source, item.turns);
         const res = await api('/photo', { method: 'POST', body: blob, headers: { 'content-type': 'image/jpeg', 'x-photo-width': String(w), 'x-photo-height': String(h) } });
@@ -164,16 +243,19 @@ import PageHead from '../components/PageHead.astro';
         item.photo = (await res.json()).photo; item.file = undefined; item.turns = 0;   // kept, so a retry skips finished photos
         item.url = `/api/journey/photo/${item.photo!.id}`;
       }
-      say('entry-status', 'Publishing');
+      say('entry-status', 'Saving');
+      const picked = ($('date') as HTMLInputElement).value;
       const res = await api('/entry', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
-        id: editing?.id, kind, title: ($('title') as HTMLInputElement).value, place: ($('place') as HTMLInputElement).value, date: ($('date') as HTMLInputElement).value,
-        story: ($('story') as HTMLTextAreaElement).value, photos: draft.map((d) => d.photo),
+        id: editing?.id, status, title, date: picked || editing?.date || '',
+        country: ($('country') as HTMLSelectElement).value, city: ($('city') as HTMLInputElement).value, story,
+        photos: draft.map((d) => ({ ...d.photo!, caption: d.caption })), cover: draft.find((d) => d.cover)?.photo?.id ?? '',
+        films: filmBoxes().filter((box) => box.checked).map((box) => box.value),
       }) });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Publishing failed.');
-      resetForm(); say('entry-status', `Published. It is live on the ${kind === 'writing' ? 'Writing' : 'Photos'} page.`); await loadEntries();
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Saving failed.');
+      resetForm(); say('entry-status', status === 'draft' ? 'Saved as a draft. Only you can see it.' : 'Published. It is live in The Journal.'); await load();
     } catch (error) {
-      say('entry-status', `${(error as Error).message} Everything you entered is still here. Tap Publish to try again.`, true);
-    } finally { save.disabled = false; }
+      say('entry-status', `${(error as Error).message} Everything you entered is still here. Tap the button to try again.`, true);
+    } finally { buttons.forEach((b) => { b.disabled = false; }); }
   });
 
   // Stay unlocked while this browser tab is open
@@ -190,7 +272,7 @@ import PageHead from '../components/PageHead.astro';
   .kinds label { display: flex; align-items: center; gap: .5rem; min-height: 44px; font-size: 1rem; }
   .kinds input { width: 22px; height: 22px; accent-color: var(--ink); }
   label { display: grid; gap: .45rem; font-family: var(--type); font-size: .86rem; letter-spacing: .08em; text-transform: uppercase; min-width: 0; }
-  input, textarea { width: 100%; min-width: 0; font: 400 1.08rem/1.4 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink); background: #fffdf6; border: 1px solid var(--ink); border-radius: 10px; padding: .8rem .9rem; }
+  input, textarea, select { width: 100%; min-width: 0; font: 400 1.08rem/1.4 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink); background: #fffdf6; border: 1px solid var(--ink); border-radius: 10px; padding: .8rem .9rem; }
   textarea { resize: vertical; }
   input[type='file'] { padding: .7rem; }
   .row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
@@ -211,4 +293,22 @@ import PageHead from '../components/PageHead.astro';
   .entries :global(span) { font-family: var(--type); font-size: .8rem; color: var(--ink-2); }
   .entries :global(.danger) { color: var(--red); border-color: var(--red); }
   @media (max-width: 520px) { .entries :global(li) { grid-template-columns: 56px minmax(0, 1fr); } .entries :global(button) { grid-column: span 1; } }
+  select { appearance: auto; min-height: 50px; }
+  .check { display: flex; align-items: center; gap: .5rem; min-height: 44px; font-family: var(--body); font-size: 1rem; letter-spacing: 0; text-transform: none; }
+  .check :global(input), .thumbs :global(.check input) { width: 22px; height: 22px; padding: 0; accent-color: var(--ink); flex: 0 0 auto; }
+  .films summary { font-family: var(--type); font-size: .86rem; letter-spacing: .08em; text-transform: uppercase; min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 1rem; }
+  .button.quiet { background: var(--paper-2); color: var(--ink); border: 1px solid var(--ink); }
+  .thumbs { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .thumbs :global(input[type='text']) { font-size: .95rem; padding: .5rem .6rem; }
+  .thumbs :global(.check) { display: flex; align-items: center; gap: .5rem; min-height: 44px; font-family: var(--body); font-size: 1rem; letter-spacing: 0; text-transform: none; }
+  .entries :global(b) { font-weight: 400; }
+  .entries :global(b.draft) { color: var(--red); }
+  .visited { margin-top: 2.5rem; }
+  .visited .row select { flex: 1 1 200px; }
+  .tally { margin: 0; font-family: var(--type); letter-spacing: .12em; text-transform: uppercase; color: var(--red); }
+  .chips { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .5rem; }
+  .chips :global(li) { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: .6rem; align-items: center; padding: .3rem .4rem .3rem .7rem; border: 1px solid var(--ink); border-radius: 10px; background: #fffdf6; }
+  .chips :global(img) { width: 28px; height: 21px; object-fit: cover; border: 1px solid var(--ink); }
+  .chips :global(button) { font-family: var(--type); font-size: .76rem; background: none; border: 0; color: var(--red); min-height: 44px; padding: 0 .5rem; cursor: pointer; text-decoration: underline; }
 </style>

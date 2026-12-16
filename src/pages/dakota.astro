@@ -26,7 +26,7 @@ const outside = (href: string) => href.startsWith('http');
       <p class="roles">{site.roles.join(' / ')}</p>
       <hr class="rule" />
       {countries.length > 0 && (
-        <div class="ticker" role="group" aria-label={`Countries Dakota has worked in: ${countries.join(', ')}`}>
+        <div class="ticker" id="ticker" role="group" aria-label={`Countries Dakota has worked in: ${countries.join(', ')}`}>
           <div class="track" aria-hidden="true" style={`animation-duration:${Math.round(countries.length * 3.2)}s`}>
             {[0, 1].map(() => countries.map((c) => <span class="stop">{c}<i>★</i></span>))}
           </div>
@@ -107,6 +107,18 @@ const outside = (href: string) => href.startsWith('http');
 </Base>
 
 <script>
+  // The countries strip follows the same list as the world map.
+  const ticker = document.getElementById('ticker');
+  if (ticker) fetch('/api/journey/countries').then((r) => (r.ok ? r.json() : null)).then((data) => {
+    const names: string[] | undefined = data?.countries?.map((c: { name: string }) => c.name);
+    const track = ticker.querySelector<HTMLElement>('.track');
+    if (!names || !track || names.length === 0) return;
+    const stop = (name: string) => { const s = document.createElement('span'); s.className = 'stop'; s.textContent = name; const star = document.createElement('i'); star.textContent = '★'; s.append(star); return s; };
+    track.replaceChildren(...names.map(stop), ...names.map(stop));
+    track.style.animationDuration = `${Math.round(names.length * 3.2)}s`;
+    ticker.setAttribute('aria-label', `Countries Dakota has worked in: ${names.join(', ')}`);
+  }).catch(() => { /* the starting list stays */ });
+
   // Code tiles: copy the code, show the message for two seconds, then open the shop.
   const toast = document.getElementById('toast') as HTMLElement;
   let busy = false;

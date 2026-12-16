@@ -11,6 +11,8 @@ function blobStore(): JourneyStore {
     getPhoto: async (id) => (await store.get(`photo/${id}`, { type: 'arrayBuffer' })) ?? null,
     setPhoto: async (id, bytes) => { await store.set(`photo/${id}`, bytes); },
     deletePhoto: async (id) => { await store.delete(`photo/${id}`); },
+    getCountries: async () => ((await store.get('countries', { type: 'json' })) as string[] | null) ?? null,
+    setCountries: async (codes) => { await store.setJSON('countries', codes); },
   };
 }
 

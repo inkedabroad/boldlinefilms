@@ -1,0 +1,193 @@
+---
+import { geoNaturalEarth1, geoPath, geoCentroid } from 'd3-geo';
+import { feature } from 'topojson-client';
+import world110 from 'world-atlas/countries-110m.json';
+import world50 from 'world-atlas/countries-50m.json';
+import Base from '../../layouts/Base.astro';
+import JournalHead from '../../components/JournalHead.astro';
+import '../../styles/journal.css';
+import { journal, filmCards } from '../../data/journal';
+import { allCountries, visitedSeed, countryByCode } from '../../data/countries';
+
+// The map is drawn once, when the site is built, so visitors download a finished picture.
+const shapes110 = (feature(world110 as any, (world110 as any).objects.countries) as any).features as any[];
+const shapes50 = (feature(world50 as any, (world50 as any).objects.countries) as any).features as any[];
+const shapeOf = (shapes: any[], c: { num: string; name: string }) => shapes.find((f) => (c.num && f.id === c.num) || f.properties.name === c.name);
+const projection = geoNaturalEarth1().fitExtent([[4, 4], [996, 500]], { type: 'Sphere' } as any);
+const path = geoPath(projection).digits(1);
+/** Countries too small to tap at this scale get a dot. Tuvalu sits outside the map data, so its position is given here. */
+const fallback: Record<string, [number, number]> = { TV: [179.2, -8.5] };
+const round = (n: number) => Math.round(n * 10) / 10;
+
+const land: string[] = [];
+const countries: Array<{ code: string; name: string; d?: string; dot?: [number, number] }> = [];
+for (const c of allCountries) {
+  const coarse = shapeOf(shapes110, c), fine = shapeOf(shapes50, c);
+  const big = coarse && path.area(coarse) >= 14;
+  const item: (typeof countries)[number] = { code: c.code, name: c.name };
+  if (coarse) item.d = path(coarse) ?? undefined;
+  if (!big) {
+    const at = fine ? geoCentroid(fine) : coarse ? geoCentroid(coarse) : fallback[c.code];
+    const xy = at ? projection(at as [number, number]) : null;
+    if (xy) item.dot = [round(xy[0]), round(xy[1])];
+  }
+  countries.push(item);
+}
+const known = new Set(allCountries.flatMap((c) => { const f = shapeOf(shapes110, c); return f ? [f] : []; }));
+for (const f of shapes110) if (!known.has(f) && f.properties.name !== 'Antarctica') { const d = path(f); if (d) land.push(d); }
+
+/** Close views, as boxes on the drawn map. */
+const box = (l0: number, l1: number, p0: number, p1: number) => {
+  const pts: number[][] = [];
+  for (let i = 0; i <= 10; i++) { const l = l0 + ((l1 - l0) * i) / 10, p = p0 + ((p1 - p0) * i) / 10; pts.push(projection([l, p0])!, projection([l, p1])!, projection([l0, p])!, projection([l1, p])!); }
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)].map(Math.round).join(' ');
+};
+const top = Math.round(projection([0, 84])![1]), bottom = Math.round(projection([0, -58])![1]);
+const views = [
+  { label: 'World', box: `0 ${top} 1000 ${bottom - top}` },
+  { label: 'Europe', box: box(-12, 42, 34, 71) },
+  { label: 'Americas', box: box(-170, -30, -56, 72) },
+  { label: 'Asia and Oceania', box: box(40, 180, -48, 55) },
+  { label: 'Africa and Middle East', box: box(-20, 62, -36, 40) },
+];
+const films = await filmCards();
+const seed = new Set(visitedSeed);
+const seedList = visitedSeed.map((code) => countryByCode.get(code)!).sort((a, b) => a.name.localeCompare(b.name));
+---
+<Base title={`${journal.mapTitle} | ${journal.title}`} description="The countries Dakota Weik has been to, with his photographs, journal entries and films from each.">
+  <JournalHead view="map" />
+  <section class="jmap" id="map" data-films={JSON.stringify(films)}>
+    <div class="jmap-head">
+      <h2>{journal.mapTitle}</h2>
+      <p class="jcount" id="count">{seed.size} countries</p>
+    </div>
+    <div class="jzoom" role="group" aria-label="Zoom the map">
+      {views.map((v, i) => <button type="button" data-box={v.box} aria-pressed={i === 0 ? 'true' : 'false'}>{v.label}</button>)}
+    </div>
+    <div class="jmap-frame">
+      <svg id="world" viewBox={views[0].box} role="group" aria-label="World map. Countries Dakota has been to are filled in red.">
+        <g aria-hidden="true">{land.map((d) => <path class="land" d={d} />)}</g>
+        <g>{countries.filter((c) => c.d).map((c) => <path class:list={['land', 'c', { visited: seed.has(c.code) }]} d={c.d} data-code={c.code} tabindex="-1"><title>{c.name}</title></path>)}</g>
+        <g>{countries.filter((c) => c.dot).map((c) => <circle class:list={['c', { visited: seed.has(c.code) }]} cx={c.dot![0]} cy={c.dot![1]} r="3.2" data-code={c.code} tabindex="-1"><title>{c.name}</title></circle>)}</g>
+      </svg>
+    </div>
+    <p class="jkey"><span class="v">Been there</span><span>The rest of the world</span></p>
+
+    <section class="jcountry" id="country" hidden aria-live="polite"></section>
+
+    <section class="jsection" aria-labelledby="places-title">
+      <hr class="rule" />
+      <h3 id="places-title">Countries</h3>
+      <hr class="rule" />
+      <ul class="jplaces" id="places">
+        {seedList.map((c) => <li><a href={`/journal/map/?country=${c.code}`} data-code={c.code}><img src={`/flags/${c.code.toLowerCase()}.webp`} alt="" width="28" height="21" loading="lazy" />{c.name}</a></li>)}
+      </ul>
+    </section>
+  </section>
+  <script type="application/json" id="journal-countries" set:html={JSON.stringify(allCountries.map(({ code, name }) => ({ code, name })))} />
+  <dialog id="viewer" class="jviewer"><img id="viewer-img" alt="" /></dialog>
+</Base>
+
+<script>
+  import { type Entry, type FilmCard, type Visited, el, readableDate, photoUrl, flagUrl, headingOf, coverOf, loadJournal, filmCard } from '../../scripts/journal-shared';
+  const section = document.getElementById('map')!;
+  const svg = document.getElementById('world') as unknown as SVGSVGElement;
+  const panel = document.getElementById('country')!;
+  const places = document.getElementById('places')!;
+  const count = document.getElementById('count')!;
+  const viewer = document.getElementById('viewer') as HTMLDialogElement;
+  const viewerImg = document.getElementById('viewer-img') as HTMLImageElement;
+  const films: FilmCard[] = JSON.parse(section.dataset.films || '[]');
+  const names = new Map<string, string>((JSON.parse(document.getElementById('journal-countries')!.textContent || '[]') as Visited[]).map((c) => [c.code, c.name]));
+  let entries: Entry[] = [];
+  let visited = new Set([...places.querySelectorAll<HTMLElement>('a')].map((a) => a.dataset.code!));
+  let current = '';
+
+  function paintVisited(list: Visited[]) {
+    visited = new Set(list.map((c) => c.code));
+    svg.querySelectorAll<SVGElement>('.c').forEach((node) => node.classList.toggle('visited', visited.has(node.dataset.code!)));
+    count.textContent = `${list.length} ${list.length === 1 ? 'country' : 'countries'}`;
+    places.replaceChildren(...list.map((c) => {
+      const li = el('li'); const a = el('a'); a.href = `/journal/map/?country=${c.code}`; a.dataset.code = c.code;
+      const img = el('img'); img.src = flagUrl(c.code); img.alt = ''; img.width = 28; img.height = 21; img.loading = 'lazy';
+      a.append(img, c.name); li.append(a); return li;
+    }));
+  }
+
+  /** Dots keep the same size on screen at every zoom. */
+  function sizeDots() {
+    const width = svg.viewBox.baseVal.width;
+    const r = Math.max(0.9, (width / 1000) * 3.2 + 0.5);
+    svg.querySelectorAll('circle').forEach((dot) => dot.setAttribute('r', r.toFixed(2)));
+  }
+  document.querySelectorAll<HTMLButtonElement>('.jzoom button').forEach((button) => button.addEventListener('click', () => {
+    svg.setAttribute('viewBox', button.dataset.box!); sizeDots();
+    document.querySelectorAll('.jzoom button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+  }));
+
+  function showCountry(code: string, scroll: boolean) {
+    const name = names.get(code);
+    if (!name) return;
+    current = code;
+    svg.querySelectorAll<SVGElement>('.c').forEach((node) => node.classList.toggle('on', node.dataset.code === code));
+    places.querySelectorAll<HTMLElement>('a').forEach((a) => { if (a.dataset.code === code) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    const head = el('div', 'jcountry-head');
+    const flag = el('img'); flag.src = flagUrl(code); flag.alt = `Flag of ${name}`; flag.width = 64; flag.height = 48;
+    const text = el('div'); text.append(el('h3', undefined, name));
+    if (visited.has(code)) text.append(el('p', 'jlabel', 'Been there'));
+    head.append(flag, text);
+    const parts: HTMLElement[] = [head];
+    const here = entries.filter((e) => e.country === code);
+
+    if (here.length) {
+      const block = el('div', 'jsection'); const list = el('div', 'jlist');
+      here.forEach((entry) => {
+        const cover = coverOf(entry);
+        const a = el('a', `jcard${cover ? '' : ' text'}`); a.href = `/journal/?entry=${entry.id}`;
+        if (cover) { const frame = el('span', 'cover'); const img = el('img'); img.src = photoUrl(cover.id); img.alt = ''; img.loading = 'lazy'; frame.append(img); a.append(frame); }
+        a.append(el('h2', undefined, headingOf(entry)));
+        const when = [entry.city, readableDate(entry.date)].filter(Boolean).join(' · ');
+        if (when) a.append(el('span', 'when', when));
+        list.append(a);
+      });
+      block.append(el('h3', undefined, 'Journal'), list); parts.push(block);
+    }
+    const photos = here.flatMap((entry) => entry.photos.map((photo) => ({ photo, entry })));
+    if (photos.length) {
+      const block = el('div', 'jsection'); const grid = el('div', 'jthumbs');
+      photos.forEach(({ photo, entry }) => {
+        const button = el('button'); button.type = 'button'; button.setAttribute('aria-label', `Enlarge photograph${photo.caption ? `: ${photo.caption}` : ''}`);
+        const img = el('img'); img.src = photoUrl(photo.id); img.alt = photo.caption || `Photograph from ${entry.place || name}`; img.loading = 'lazy';
+        button.append(img); button.addEventListener('click', () => { viewerImg.src = img.src; viewerImg.alt = img.alt; viewer.showModal(); });
+        grid.append(button);
+      });
+      block.append(el('h3', undefined, 'Photographs'), grid); parts.push(block);
+    }
+    const ids = new Set([...here.flatMap((e) => e.films), ...films.filter((f) => f.country === code).map((f) => f.id)]);
+    const shown = films.filter((f) => ids.has(f.id));
+    if (shown.length) {
+      const block = el('div', 'jsection'); const grid = el('div', 'jfilms'); shown.forEach((film) => grid.append(filmCard(film)));
+      block.append(el('h3', undefined, 'Films'), grid); parts.push(block);
+    }
+    panel.replaceChildren(...parts); panel.hidden = false;
+    history.replaceState(null, '', `/journal/map/?country=${code}`);
+    if (scroll) panel.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  svg.addEventListener('click', (event) => { const code = (event.target as SVGElement).dataset?.code; if (code) showCountry(code, true); });
+  places.addEventListener('click', (event) => {
+    const a = (event.target as HTMLElement).closest('a'); if (!a) return;
+    event.preventDefault(); showCountry(a.dataset.code!, true);
+  });
+  viewer.addEventListener('click', () => viewer.close());
+  sizeDots();
+
+  const wanted = (new URLSearchParams(location.search).get('country') || '').toUpperCase();
+  if (wanted) showCountry(wanted, false);
+  loadJournal().then((data) => {
+    entries = data.entries; paintVisited(data.countries);
+    if (current) showCountry(current, false);
+  }).catch(() => { /* the map keeps the list it was built with */ });
+  if (wanted) requestAnimationFrame(() => panel.scrollIntoView({ block: 'start' }));
+</script>

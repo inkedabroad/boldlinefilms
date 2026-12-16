@@ -1,10 +1,21 @@
+import { allCountries, countryByCode, visitedSeed } from '../data/countries';
+
 /**
- * Journey: Dakota's photo journal. Request handling lives here, with storage passed in,
+ * The Journal: Dakota's photographs and writing, and the list of countries he has been to. Request handling lives here, with storage passed in,
  * so the same code runs on Netlify Blobs in production and on an in-memory store in tests.
  */
-export interface Photo { id: string; w: number; h: number; }
+export interface Photo { id: string; w: number; h: number; caption?: string; }
 export type Kind = 'photos' | 'writing';
-export interface Entry { id: string; kind: Kind; title: string; place: string; date: string; story: string; photos: Photo[]; created: number; }
+export type Status = 'draft' | 'published';
+export interface Entry {
+  id: string; kind: Kind; title: string; place: string; date: string; story: string; photos: Photo[]; created: number;
+  /** Two letter country code from src/data/countries.ts, or '' when the entry has no country. */
+  country: string; city: string; status: Status;
+  /** Photo id shown as the cover. The first photo when empty. */
+  cover: string;
+  /** Film ids from src/data/films.ts. */
+  films: string[];
+}
 
 export interface JourneyStore {
   getIndex(): Promise<Entry[]>;
@@ -12,6 +23,9 @@ export interface JourneyStore {
   getPhoto(id: string): Promise<ArrayBuffer | null>;
   setPhoto(id: string, bytes: ArrayBuffer): Promise<void>;
   deletePhoto(id: string): Promise<void>;
+  /** Country codes Dakota has saved, or null while he has saved none and the starting list applies. */
+  getCountries(): Promise<string[] | null>;
+  setCountries(codes: string[]): Promise<void>;
 }
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -29,11 +43,44 @@ function safeEqual(a: string, b: string): boolean {
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 20);
 const clean = (value: unknown, max: number) => String(value ?? '').replace(/\u0000/g, '').trim().slice(0, max);
 const isJpeg = (bytes: Uint8Array) => bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-/** Entries saved before writing existed have no kind. They are photo entries. */
-const normalize = (entry: Entry): Entry => ({ ...entry, kind: entry.kind === 'writing' ? 'writing' : 'photos', title: entry.title ?? '' });
-/** Oldest first, so each page reads as a journey. Entries without a date go last. */
+const countryByName = new Map(allCountries.map((c) => [c.name.toLowerCase(), c.code]));
+const FILM_ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
+
+/**
+ * Entries saved before the Journal existed have no country, city, status, cover or films.
+ * They were all public, so they read as published. A place that ends in a country name, such as
+ * "Buscalan, Philippines", gives the entry its country and city. Nothing stored is changed by reading.
+ */
+export function normalize(entry: Entry): Entry {
+  const photos = (entry.photos ?? []).map((p) => ({ id: p.id, w: p.w, h: p.h, ...(p.caption ? { caption: p.caption } : {}) }));
+  let country = entry.country && countryByCode.has(entry.country) ? entry.country : '';
+  let city = entry.city ?? '';
+  const place = entry.place ?? '';
+  if (entry.country === undefined && place) {
+    const parts = place.split(',').map((part) => part.trim()).filter(Boolean);
+    const found = countryByName.get((parts[parts.length - 1] ?? '').toLowerCase());
+    if (found) { country = found; city = parts.slice(0, -1).join(', '); } else city = place;
+  }
+  return {
+    ...entry, kind: entry.kind === 'writing' ? 'writing' : 'photos', title: entry.title ?? '', story: entry.story ?? '', place, photos,
+    country, city, status: entry.status === 'draft' ? 'draft' : 'published',
+    cover: photos.some((p) => p.id === entry.cover) ? entry.cover : photos[0]?.id ?? '',
+    films: Array.isArray(entry.films) ? entry.films.filter((f) => FILM_ID.test(f)) : [],
+  };
+}
+/** Newest first. Entries without a date sit by the day they were made. */
 export const sortEntries = (entries: Entry[]) =>
-  entries.map(normalize).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || a.created - b.created);
+  entries.map(normalize).sort((a, b) => {
+    const da = a.date || new Date(a.created).toISOString().slice(0, 10), db = b.date || new Date(b.created).toISOString().slice(0, 10);
+    return db.localeCompare(da) || b.created - a.created;
+  });
+
+/** The visited list with names, A to Z: what Dakota saved, or the starting list until he saves one. */
+export async function visited(store: JourneyStore): Promise<Array<{ code: string; name: string }>> {
+  const saved = await store.getCountries();
+  return [...new Set(saved ?? visitedSeed)].filter((code) => countryByCode.has(code))
+    .map((code) => ({ code, name: countryByCode.get(code)!.name })).sort((a, b) => a.name.localeCompare(b.name));
+}
 
 export async function handleJourney(req: Request, store: JourneyStore, password: string): Promise<Response> {
   const path = new URL(req.url).pathname.replace(/\/+$/, '');
@@ -41,7 +88,10 @@ export async function handleJourney(req: Request, store: JourneyStore, password:
   const photoMatch = path.match(/^\/api\/journey\/photo\/([a-z0-9]+)$/);
 
   // Public reads
-  if (method === 'GET' && path === '/api/journey') return json({ entries: sortEntries(await store.getIndex()) });
+  // Visitors receive published entries only. Drafts leave the server solely through the password route below.
+  if (method === 'GET' && path === '/api/journey')
+    return json({ entries: sortEntries(await store.getIndex()).filter((e) => e.status === 'published'), countries: await visited(store) });
+  if (method === 'GET' && path === '/api/journey/countries') return json({ countries: await visited(store) });
   if (method === 'GET' && photoMatch) {
     const bytes = ID.test(photoMatch[1]) ? await store.getPhoto(photoMatch[1]) : null;
     if (!bytes) return new Response('Not found', { status: 404 });
@@ -53,6 +103,18 @@ export async function handleJourney(req: Request, store: JourneyStore, password:
   if (!safeEqual(req.headers.get('x-journey-key') || '', password)) return json({ error: 'Wrong password' }, 401);
 
   if (method === 'POST' && path === '/api/journey/login') return json({ ok: true });
+  if (method === 'GET' && path === '/api/journey/all') return json({ entries: sortEntries(await store.getIndex()), countries: await visited(store) });
+
+  if (method === 'PUT' && path === '/api/journey/countries') {
+    let body: any;
+    try { body = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
+    if (!Array.isArray(body?.codes)) return json({ error: 'Bad request' }, 400);
+    const codes = [...new Set(body.codes.map((c: unknown) => String(c).toUpperCase()))] as string[];
+    const unknown = codes.find((code) => !countryByCode.has(code));
+    if (unknown) return json({ error: 'That country is outside the list.' }, 400);
+    await store.setCountries(codes.sort());
+    return json({ countries: await visited(store) });
+  }
 
   if (method === 'POST' && path === '/api/journey/photo') {
     const bytes = await req.arrayBuffer();
@@ -72,15 +134,25 @@ export async function handleJourney(req: Request, store: JourneyStore, password:
     const existing = entries.find((e) => e.id === body?.id);
     const date = clean(body?.date, 10);
     if (date && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(date)) return json({ error: 'Date must be a year, a month or a day.' }, 400);
+    const before = existing ? normalize(existing) : undefined;
     const photos: Photo[] = Array.isArray(body?.photos)
-      ? body.photos.filter((p: any) => ID.test(p?.id) && p.w > 0 && p.h > 0).slice(0, 60).map((p: any) => ({ id: p.id, w: Math.round(p.w), h: Math.round(p.h) }))
-      : existing?.photos ?? [];
-    const kind: Kind = (body?.kind ?? existing?.kind) === 'writing' ? 'writing' : 'photos';
+      ? body.photos.filter((p: any) => ID.test(p?.id) && p.w > 0 && p.h > 0).slice(0, 60).map((p: any) => {
+          const caption = clean(p.caption, 400);
+          return { id: p.id, w: Math.round(p.w), h: Math.round(p.h), ...(caption ? { caption } : {}) };
+        })
+      : before?.photos ?? [];
     const title = clean(body?.title, 160), story = clean(body?.story, 60000);
-    if (kind === 'photos' && photos.length === 0) return json({ error: 'Add at least one photo.' }, 400);
-    if (kind === 'writing' && (!title || !story)) return json({ error: 'A piece of writing needs a title and text.' }, 400);
+    if (photos.length === 0 && !story) return json({ error: 'Add a photograph or some writing.' }, 400);
+    if (photos.length === 0 && !title) return json({ error: 'A piece of writing needs a title.' }, 400);
+    const country = clean(body?.country ?? before?.country, 2).toUpperCase();
+    if (country && !countryByCode.has(country)) return json({ error: 'That country is outside the list.' }, 400);
+    const city = clean(body?.city ?? before?.city, 140);
+    const films: string[] = Array.isArray(body?.films) ? [...new Set(body.films.map((f: unknown) => String(f)))].filter((f) => FILM_ID.test(f as string)).slice(0, 12) as string[] : before?.films ?? [];
+    const cover = photos.some((p) => p.id === body?.cover) ? body.cover : photos[0]?.id ?? '';
+    const status: Status = (body?.status ?? before?.status) === 'draft' ? 'draft' : 'published';
     const entry: Entry = {
-      id: existing?.id ?? newId(), kind, title, place: clean(body?.place, 140), date, story, photos, created: existing?.created ?? Date.now(),
+      id: existing?.id ?? newId(), kind: photos.length ? 'photos' : 'writing', title, date, story, photos, created: existing?.created ?? Date.now(),
+      country, city, place: [city, country ? countryByCode.get(country)!.name : ''].filter(Boolean).join(', '), status, cover, films,
     };
     // Photos dropped from an edited entry are removed from storage too
     if (existing) for (const old of existing.photos) if (!photos.some((p) => p.id === old.id)) await store.deletePhoto(old.id);

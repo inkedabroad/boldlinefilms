@@ -45,7 +45,7 @@
   status = 301
 [[redirects]]
   from = "/journey"
-  to = "/photos/"
+  to = "/journal/"
   status = 301
 
 # Fingerprinted build assets never change

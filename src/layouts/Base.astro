@@ -7,9 +7,11 @@ import '@fontsource/im-fell-english/400.css';
 import '@fontsource/special-elite/400.css';
 import '../styles/site.css';
 import { site, nav } from '../data/site';
+import { visitedSeed, countryByCode } from '../data/countries';
 
-interface Props { title?: string; description?: string; /** Page supplies its own header and footer. */ bare?: boolean; themeColor?: string; }
-const { title, description = site.tagline, bare = false, themeColor = '#F0E8D5' } = Astro.props;
+interface Props { title?: string; description?: string; /** Page supplies its own header and footer. */ bare?: boolean; themeColor?: string; /** Show the strip of flags for the countries Dakota has been to. */ flags?: boolean; }
+const { title, description = site.tagline, bare = false, themeColor = '#F0E8D5', flags = false } = Astro.props;
+const beenTo = visitedSeed.map((code) => countryByCode.get(code)!).sort((a, b) => a.name.localeCompare(b.name));
 const fullTitle = title ? `${title} | ${site.name}` : `${site.name} | ${site.roles.join(' and ')}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const path = Astro.url.pathname.replace(/\/?$/, '/');
@@ -45,6 +47,20 @@ const person = {
     <hr class="rule-thin" />
     <a href="/" class="plate">{site.name}</a>
     <p class="roles type">{site.roles.join(' / ')}</p>
+    {flags && (
+      <div class="been" id="been">
+        <div class="flagstrip">
+          <div class="flagtrack" style={`animation-duration:${Math.round(beenTo.length * 1.7)}s`}>
+            {[0, 1].map((copy) => beenTo.map((c) => (
+              <a href={`/journal/map/?country=${c.code}`} title={c.name} aria-hidden={copy ? 'true' : undefined} tabindex={copy ? -1 : undefined}>
+                <img src={`/flags/${c.code.toLowerCase()}.webp`} alt={copy ? '' : c.name} width="30" height="22" loading="lazy" />
+              </a>
+            )))}
+          </div>
+        </div>
+        <a class="beencount type" href="/journal/map/"><span id="been-count">{beenTo.length}</span> countries</a>
+      </div>
+    )}
     <hr class="rule" />
     <nav aria-label="Main">
       <ul>{nav.map((item) => <li><a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>{item.label}</a></li>)}</ul>
@@ -59,6 +75,27 @@ const person = {
     <p class="type"><span>{site.studio} · {site.name}</span><a href={`mailto:${site.email}`}>{site.email}</a></p>
   </footer>
   )}
+<script>
+  // The flags follow the same list as the world map. The page is built with the starting list and catches up here.
+  const been = document.getElementById('been');
+  if (been) fetch('/api/journey/countries').then((r) => (r.ok ? r.json() : null)).then((data) => {
+    const list: Array<{ code: string; name: string }> | undefined = data?.countries;
+    const track = been.querySelector<HTMLElement>('.flagtrack');
+    if (!list || !track) return;
+    const shown = [...track.querySelectorAll('a:not([aria-hidden])')].map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get('country')).join();
+    if (shown === list.map((c) => c.code).join()) return;
+    const flag = (c: { code: string; name: string }, copy: boolean) => {
+      const a = document.createElement('a'); a.href = `/journal/map/?country=${c.code}`; a.title = c.name;
+      if (copy) { a.setAttribute('aria-hidden', 'true'); a.tabIndex = -1; }
+      const img = document.createElement('img'); img.src = `/flags/${c.code.toLowerCase()}.webp`; img.alt = copy ? '' : c.name; img.width = 30; img.height = 22;
+      a.append(img); return a;
+    };
+    track.replaceChildren(...list.map((c) => flag(c, false)), ...list.map((c) => flag(c, true)));
+    track.style.animationDuration = `${Math.max(20, Math.round(list.length * 1.7))}s`;
+    document.getElementById('been-count')!.textContent = String(list.length);
+    been.hidden = list.length === 0;
+  }).catch(() => { /* the starting list stays */ });
+</script>
 </body>
 </html>
 <style>
@@ -66,6 +103,16 @@ const person = {
   .dateline { display: flex; justify-content: space-between; gap: 1rem; margin: 0 0 6px; font-size: .74rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
   .plate { display: block; font-family: var(--plate); font-size: clamp(3.1rem, 13.5vw, 9.5rem); line-height: .95; letter-spacing: -.01em; text-decoration: none; margin: clamp(8px, 1.6vw, 18px) 0 0; white-space: nowrap; }
   .roles { margin: clamp(2px, .6vw, 8px) 0 clamp(10px, 1.6vw, 16px); font-size: clamp(.66rem, 3vw, 1.05rem); letter-spacing: .24em; white-space: nowrap; text-transform: uppercase; color: var(--red); }
+  .been { margin: 0 0 clamp(10px, 1.6vw, 16px); }
+  .flagstrip { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+  .flagtrack { display: flex; width: max-content; animation: flagstrip 99s linear infinite; }
+  .flagstrip:hover .flagtrack, .flagstrip:focus-within .flagtrack { animation-play-state: paused; }
+  .flagtrack :global(a) { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 40px; }
+  .flagtrack :global(img) { display: block; width: 30px; height: 22px; object-fit: cover; border: 1px solid var(--ink); background: var(--paper-2); }
+  .beencount { display: inline-block; margin-top: 2px; font-size: .74rem; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-2); text-decoration: none; padding: .35rem .6rem .2rem; }
+  .beencount:hover { color: var(--red); }
+  @keyframes flagstrip { to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) { .flagtrack { animation: none; } .flagstrip { overflow-x: auto; } }
   nav ul { list-style: none; margin: 0; padding: .55rem 0 .4rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .2rem clamp(.9rem, 3.4vw, 2.6rem); }
   nav a { font-family: var(--type); font-size: clamp(.8rem, 1.2vw, .98rem); letter-spacing: .1em; text-transform: uppercase; text-decoration: none; padding: .3rem 0; display: inline-block; border-bottom: 2px solid transparent; }
   nav a:hover { border-color: var(--ink); }
