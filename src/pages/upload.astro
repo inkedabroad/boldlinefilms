@@ -28,7 +28,7 @@ import { projects } from '../data/projects';
       </label>
       <label>City<input id="city" maxlength="140" /></label>
       <label>Writing<textarea id="story" rows="10" maxlength="60000"></textarea></label>
-      <label class="pick">Photographs<input id="files" type="file" accept="image/*" multiple /></label>
+      <label class="pick">Photographs, up to 100<input id="files" type="file" accept="image/*" multiple /></label>
       <ul id="thumbs" class="thumbs"></ul>
       <details class="films">
         <summary>Link my films</summary>
@@ -156,7 +156,7 @@ import { projects } from '../data/projects';
     if (draft.length && !draft.some((d) => d.cover)) draft[0].cover = true;
     $('thumbs').replaceChildren(...draft.map((item, i) => {
       const li = document.createElement('li');
-      const img = document.createElement('img'); img.src = item.url; img.alt = ''; img.style.transform = `rotate(${item.turns * 90}deg)`;
+      const img = document.createElement('img'); img.loading = 'lazy'; img.decoding = 'async'; img.src = item.url; img.alt = ''; img.style.transform = `rotate(${item.turns * 90}deg)`;
       const caption = document.createElement('input'); caption.type = 'text'; caption.maxLength = 400; caption.placeholder = 'Caption'; caption.value = item.caption; caption.setAttribute('aria-label', `Caption for photograph ${i + 1}`);
       caption.addEventListener('input', () => { item.caption = caption.value; });
       const cover = document.createElement('label'); cover.className = 'check';
@@ -271,8 +271,11 @@ import { projects } from '../data/projects';
   $('cancel').addEventListener('click', resetForm);
   $('files').addEventListener('change', () => {
     const input = $('files') as HTMLInputElement;
-    for (const file of input.files ?? []) draft.push({ file, url: URL.createObjectURL(file), turns: 0, caption: '', cover: false });
+    const room = 100 - draft.length; const files = [...(input.files ?? [])];
+    for (const file of files.slice(0, Math.max(0, room))) draft.push({ file, url: URL.createObjectURL(file), turns: 0, caption: '', cover: false });
     input.value = ''; drawThumbs();
+    if (files.length > room) say('entry-status', `An entry holds up to 100 photographs. ${Math.max(0, room)} of the ${files.length} you picked were added.`, true);
+    else say('entry-status', draft.length ? `${draft.length} of 100 photographs` : '');
   });
 
   $('entry').addEventListener('submit', async (event) => {

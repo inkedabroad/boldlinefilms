@@ -42,6 +42,8 @@ export interface JourneyStore {
 }
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+/** Photographs in one journal entry. */
+export const MAX_PHOTOS_PER_ENTRY = 100;
 const ID = /^[a-z0-9]{8,40}$/;
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
@@ -215,7 +217,7 @@ export async function handleJourney(req: Request, store: JourneyStore, password:
     if (date && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(date)) return json({ error: 'Date must be a year, a month or a day.' }, 400);
     const before = existing ? normalize(existing) : undefined;
     const photos: Photo[] = Array.isArray(body?.photos)
-      ? body.photos.filter((p: any) => ID.test(p?.id) && p.w > 0 && p.h > 0).slice(0, 60).map((p: any) => {
+      ? body.photos.filter((p: any) => ID.test(p?.id) && p.w > 0 && p.h > 0).slice(0, MAX_PHOTOS_PER_ENTRY).map((p: any) => {
           const caption = clean(p.caption, 400);
           return { id: p.id, w: Math.round(p.w), h: Math.round(p.h), ...(caption ? { caption } : {}) };
         })
