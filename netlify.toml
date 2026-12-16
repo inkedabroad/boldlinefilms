@@ -71,6 +71,12 @@
   to = "/kit/"
   status = 301
 
+# The casting inbox stays out of search
+[[headers]]
+  for = "/tattoo-stories/inbox/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 # The outreach kit stays out of search
 [[headers]]
   for = "/kit/*"

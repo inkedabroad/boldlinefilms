@@ -1,0 +1,211 @@
+---
+import Base from '../../layouts/Base.astro';
+import { series } from '../../data/stories';
+import { site } from '../../data/site';
+---
+<Base title={series.name} description={`${series.headline} ${series.intro[0]}`}>
+  <section class="hero">
+    <p class="eyebrow">{series.eyebrow}</p>
+    <hr class="rule" />
+    <h1>{series.headline}</h1>
+    <hr class="rule" />
+    {series.intro.map((line) => <p class="intro">{line}</p>)}
+    <div class="cities">
+      <div class="city">
+        <span class="label">{series.city.label}</span>
+        <strong>{series.city.name}</strong>
+        <span class="count">{series.city.target} guests</span>
+      </div>
+      <div class="city">
+        <strong>{series.elsewhere.title}</strong>
+        <span class="count">{series.elsewhere.line}</span>
+      </div>
+    </div>
+    <p><a class="button" href="#apply">{series.button}</a></p>
+  </section>
+
+  <form id="apply" class="apply" novalidate data-email={site.email}>
+    <h2>{series.button}</h2>
+    <p class="trap" aria-hidden="true"><label>Leave this empty <input name="company_site" tabindex="-1" autocomplete="off" /></label></p>
+
+    <fieldset>
+      <legend>About you</legend>
+      <div class="pair">
+        <label class="field">First name<input name="first" required autocomplete="given-name" maxlength="80" /></label>
+        <label class="field">Last name<input name="last" required autocomplete="family-name" maxlength="80" /></label>
+      </div>
+      <label class="field">Email<input type="email" name="email" required autocomplete="email" inputmode="email" maxlength="160" /></label>
+      <div class="pair">
+        <label class="field">City<input name="city" required autocomplete="address-level2" maxlength="120" /></label>
+        <label class="field">Country<input name="country" required autocomplete="country-name" maxlength="80" /></label>
+      </div>
+      <div class="pair">
+        <label class="field">Preferred public name <em>optional</em><input name="publicName" maxlength="80" /></label>
+        <label class="field">Instagram <em>optional</em><input name="instagram" maxlength="60" autocapitalize="off" placeholder="@" /></label>
+      </div>
+      <div class="pair">
+        <label class="field">Phone <em>optional</em><input type="tel" name="phone" autocomplete="tel" inputmode="tel" maxlength="40" /></label>
+        <label class="field">Occupation <em>optional</em><input name="occupation" maxlength="120" /></label>
+      </div>
+      <label class="field">Preferred language <em>optional</em><input name="language" maxlength="60" /></label>
+      <label class="field">Tell me a little about yourself. Who are you, where are you from and what should I know about you?<textarea name="about" rows="5" maxlength="4000"></textarea></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Your tattoo</legend>
+      <label class="field">Which tattoo would you like to tell me about?<input name="tattoo" maxlength="600" /></label>
+      <label class="field">What is the story behind it?<textarea name="story" rows="8" required maxlength="8000"></textarea></label>
+      <p class="hint">Write naturally. The story can be meaningful, funny, embarrassing, artistic, unusual or completely ordinary.</p>
+      <div class="pair">
+        <label class="field">When did you get it? <em>optional</em><input name="when" maxlength="120" /></label>
+        <label class="field">Where did you get it? <em>optional</em><input name="where" maxlength="160" /></label>
+      </div>
+      <label class="field">Who tattooed it, if known? <em>optional</em><input name="artist" maxlength="160" /></label>
+      <label class="field">Is there anything else you would like me to know? <em>optional</em><textarea name="extra" rows="3" maxlength="3000"></textarea></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Meeting up</legend>
+      <div class="choice-row" role="group" aria-labelledby="meet-q">
+        <span id="meet-q">Are you willing to meet in person for a short filmed conversation?</span>
+        <label class="pill"><input type="radio" name="meet" value="yes" /> Yes</label>
+        <label class="pill"><input type="radio" name="meet" value="no" /> No</label>
+      </div>
+      <label class="field">City where you can meet <em>optional</em><input name="meetCity" maxlength="120" /></label>
+      <label class="field">General availability <em>optional</em><input name="availability" maxlength="600" placeholder="Weekends, weekday evenings" /></label>
+      <div class="choice-row" role="group" aria-labelledby="travel-q">
+        <span id="travel-q">Are you willing to travel locally?</span>
+        <label class="pill"><input type="radio" name="travel" value="yes" /> Yes</label>
+        <label class="pill"><input type="radio" name="travel" value="no" /> No</label>
+      </div>
+    </fieldset>
+
+    <fieldset class="confirm">
+      <legend>Before you send</legend>
+      <label class="tick"><input type="checkbox" name="adult" required /> <span>I am at least 18 years old.</span></label>
+      <label class="tick"><input type="checkbox" name="consent" required />
+        <span>I understand that this is an application and a filming appointment is confirmed separately, that my submission is reviewed privately, that I may be contacted about taking part, that I can ask to withdraw my application, and that my details and story stay unpublished unless I agree. <a href="#privacy">Privacy notice</a></span>
+      </label>
+    </fieldset>
+
+    <p class="status" id="status" role="alert" hidden></p>
+    <button type="submit" class="button">Send my story</button>
+  </form>
+
+  <section class="thanks" id="thanks" hidden tabindex="-1">
+    <hr class="rule" />
+    <h2>{series.thanks.title}</h2>
+    <hr class="rule" />
+    {series.thanks.lines.map((line) => <p>{line}</p>)}
+  </section>
+
+  <section class="privacy" id="privacy">
+    <h2>Privacy notice</h2>
+    <p>Your application goes privately to Dakota Weik. It is used to review your story and to contact you about taking part.</p>
+    <p>Your details and your story stay private. Anything shown publicly, including a filmed conversation, is agreed with you separately before filming.</p>
+    <p>Your details stay off every mailing list. To withdraw your application or have your information deleted, email <a href={`mailto:${site.email}`}>{site.email}</a>.</p>
+  </section>
+</Base>
+
+<script>
+  const form = document.getElementById('apply') as HTMLFormElement;
+  const status = document.getElementById('status') as HTMLParagraphElement;
+  const button = form.querySelector('button[type=submit]') as HTMLButtonElement;
+  const DRAFT = 'tattoo-story-draft';
+  const fail = (message: string) => { status.textContent = message; status.hidden = false; button.disabled = false; button.textContent = 'Send my story'; };
+
+  // Keep what someone has typed if the page reloads or the signal drops.
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT) || '{}');
+    for (const [name, value] of Object.entries(draft)) {
+      const field = form.elements.namedItem(name);
+      if (field instanceof RadioNodeList) field.value = String(value);
+      else if (field instanceof HTMLInputElement && field.type === 'checkbox') field.checked = value === true;
+      else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = String(value);
+    }
+  } catch { /* a fresh form is fine */ }
+
+  function read() {
+    const data = new FormData(form);
+    const body: Record<string, unknown> = {};
+    data.forEach((value, key) => { body[key] = value; });
+    body.adult = (form.elements.namedItem('adult') as HTMLInputElement).checked;
+    body.consent = (form.elements.namedItem('consent') as HTMLInputElement).checked;
+    return body;
+  }
+  form.addEventListener('input', () => { try { sessionStorage.setItem(DRAFT, JSON.stringify(read())); } catch { /* storage is a convenience */ } });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    status.hidden = true;
+    form.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
+    const invalid = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[required]')].filter((el) => !el.checkValidity());
+    if (invalid.length) {
+      invalid.forEach((el) => el.closest('label')?.classList.add('invalid'));
+      invalid[0].focus();
+      return fail(invalid.every((el) => el.type === 'checkbox') ? 'Please tick both boxes before sending.' : 'Please fill in the highlighted fields.');
+    }
+    button.disabled = true; button.textContent = 'Sending';
+    try {
+      const response = await fetch('/api/stories/apply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(read()) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) return fail(result.error || 'Your story did not send. Please try again.');
+      try { sessionStorage.removeItem(DRAFT); } catch { /* nothing to clear */ }
+      form.hidden = true;
+      const thanks = document.getElementById('thanks')!;
+      thanks.hidden = false; thanks.focus(); thanks.scrollIntoView({ block: 'start' });
+    } catch {
+      fail(`Your story did not send. Everything you typed is still here. Try again, or email ${form.dataset.email}.`);
+    }
+  });
+</script>
+
+<style>
+  .hero { text-align: center; max-width: 760px; margin: 0 auto clamp(2.5rem, 7vw, 4rem); }
+  .eyebrow { font-family: var(--type); font-size: .86rem; letter-spacing: .2em; text-transform: uppercase; color: var(--red); margin: clamp(1.2rem, 4vw, 2rem) 0 1rem; }
+  h1 { font-family: var(--display); font-weight: 800; font-size: clamp(2.6rem, 9vw, 5rem); line-height: 1; margin: 1rem 0 1.1rem; }
+  .intro { font-size: clamp(1.15rem, 1.8vw, 1.4rem); line-height: 1.5; margin: 0 auto .7rem; max-width: 36rem; }
+  .intro:first-of-type { margin-top: 1.8rem; }
+  .cities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 2.2rem 0; border: 1px solid var(--ink); background: var(--paper-2); }
+  .city { display: grid; gap: .35rem; align-content: center; padding: 1.3rem 1rem; }
+  .city + .city { border-left: 1px solid var(--ink); }
+  .city .label { font-family: var(--type); font-size: .78rem; letter-spacing: .16em; text-transform: uppercase; color: var(--red); }
+  .city strong { font-family: var(--display); font-weight: 800; font-size: clamp(1.4rem, 3vw, 1.9rem); line-height: 1.1; }
+  .city .count { font-family: var(--type); font-size: .9rem; line-height: 1.45; color: var(--ink-2); }
+  .apply, .thanks, .privacy { max-width: 760px; margin: 0 auto; scroll-margin-top: 1rem; }
+  .apply { display: grid; gap: 1.8rem; padding: clamp(1.3rem, 4vw, 2.6rem); background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; }
+  .apply[hidden], .thanks[hidden] { display: none; }
+  .apply h2, .thanks h2 { font-family: var(--display); font-weight: 800; font-size: clamp(1.9rem, 5vw, 2.8rem); line-height: 1.05; margin: 0; text-align: center; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 1.1rem; }
+  legend { font-family: var(--display); font-weight: 800; font-size: 1.5rem; padding: 0 0 .5rem; margin-bottom: .9rem; border-bottom: 1px solid var(--ink); width: 100%; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.1rem; }
+  .field { display: grid; gap: .45rem; font-family: var(--type); font-size: .9rem; line-height: 1.4; min-width: 0; }
+  .field em { font-style: normal; color: var(--ink-2); font-size: .8rem; }
+  .field input, textarea { width: 100%; min-width: 0; min-height: 48px; font: 400 1.08rem/1.4 var(--body); color: var(--ink); background: #fffdf6; border: 1px solid var(--ink); border-radius: 10px; padding: .75rem .9rem; -webkit-appearance: none; appearance: none; }
+  textarea { resize: vertical; }
+  .field input:focus, textarea:focus { outline: 2px solid var(--red); outline-offset: 1px; }
+  .invalid input, .invalid textarea { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+  .tick.invalid { color: var(--red); }
+  .hint { margin: -.4rem 0 0; font-style: italic; color: var(--ink-2); }
+  .choice-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .8rem; font-family: var(--type); font-size: .9rem; line-height: 1.4; }
+  .choice-row > span { flex: 1 1 14rem; }
+  .pill { display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; padding: 0 1.1rem; border: 1px solid var(--ink); border-radius: 999px; background: #fffdf6; cursor: pointer; }
+  .pill:has(input:checked) { background: var(--ink); color: var(--paper-2); }
+  .pill input { accent-color: var(--red); width: 18px; height: 18px; margin: 0; }
+  .tick { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: .8rem; align-items: start; font-size: 1.02rem; line-height: 1.5; cursor: pointer; }
+  .tick input { width: 24px; height: 24px; margin: .1rem 0 0; accent-color: var(--red); }
+  .status { margin: 0; padding: .8rem 1rem; border: 1px solid var(--red); border-radius: 10px; color: var(--red); font-family: var(--type); font-size: .92rem; }
+  .trap { position: absolute; left: -9999px; }
+  .apply .button { justify-self: start; min-height: 52px; cursor: pointer; }
+  .thanks { text-align: center; outline: none; }
+  .thanks h2 { margin: 1rem 0; }
+  .thanks p { font-size: 1.2rem; line-height: 1.55; max-width: 34rem; margin: 1.2rem auto 0; }
+  .privacy { margin-top: clamp(3rem, 8vw, 4.5rem); padding-top: 1.4rem; border-top: 1px solid var(--ink); }
+  .privacy h2 { font-family: var(--type); font-weight: 400; font-size: .86rem; letter-spacing: .16em; text-transform: uppercase; margin: 0 0 .8rem; }
+  .privacy p { font-size: .98rem; line-height: 1.55; color: var(--ink-2); margin: 0 0 .7rem; }
+  @media (max-width: 600px) {
+    .pair, .cities { grid-template-columns: minmax(0, 1fr); }
+    .city + .city { border-left: 0; border-top: 1px solid var(--ink); }
+    .apply .button { justify-self: stretch; }
+  }
+</style>
