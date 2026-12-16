@@ -27,7 +27,7 @@ const outside = (href: string) => href.startsWith('http');
       <hr class="rule" />
       {countries.length > 0 && (
         <div class="ticker" role="group" aria-label={`Countries Dakota has worked in: ${countries.join(', ')}`}>
-          <div class="track" aria-hidden="true">
+          <div class="track" aria-hidden="true" style={`animation-duration:${Math.round(countries.length * 3.2)}s`}>
             {[0, 1].map(() => countries.map((c) => <span class="stop">{c}<i>★</i></span>))}
           </div>
         </div>
