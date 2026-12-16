@@ -15,7 +15,7 @@ export const projectsIntro = 'An ongoing exploration of tattooing, art, culture 
 
 export const projects: Project[] = [
   { id: 'life-beyond-ink', title: 'Life Beyond Ink', category: 'Original film series', logo: 'life-beyond-ink',
-    line: 'Inside the lives of the world’s most extraordinary tattoo artists.', role: 'Creator, writer, director and editor',
+    line: 'Inside the lives of the world’s most extraordinary tattoo artists.', role: 'Creator, writer, director, executive producer, filmmaker and editor',
     link: 'https://lifebeyondinkseries.com', linkLabel: 'Explore Life Beyond Ink',
     socials: [{ label: 'Instagram', url: 'https://instagram.com/lifebeyondinkseries' }] },
   { id: 'indigenous-revival', title: 'Indigenous Revival', category: 'Film series', logo: 'indigenous-revival',

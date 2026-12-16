@@ -73,7 +73,7 @@ const posters = (await Promise.all(shelf.map(async (entry) => {
     return a;
   }
 
-  /** The preview: logo, title and line, description, role, video, film posters for Life Beyond Ink, photographs, links. Empty parts are left out. */
+  /** The preview: logo, title and line, description, credits, video, film posters for Life Beyond Ink, photographs, links. Empty parts are left out. */
   function open(project: Project) {
     const close = el('button', 'pclose', 'Close'); close.type = 'button'; close.addEventListener('click', () => modal.close());
     const sheet = el('article', 'psheet');
@@ -83,7 +83,7 @@ const posters = (await Promise.all(shelf.map(async (entry) => {
     if (project.line) text.append(el('p', 'pline', project.line));
     if (project.comingSoon) text.append(el('p', 'psoon', 'Coming soon'));
     if (project.description) project.description.split(/\n{2,}/).forEach((para) => text.append(el('p', 'pbody', para)));
-    if (project.role) { const role = el('p', 'prole'); role.append(el('span', undefined, 'My role'), project.role); text.append(role); }
+    if (project.role) text.append(el('p', 'prole', project.role));
     sheet.append(text);
     const embed = project.video ? player(project.video) : '';
     if (embed) {
@@ -180,8 +180,7 @@ const posters = (await Promise.all(shelf.map(async (entry) => {
   .ptext h2 { font-family: var(--display); font-weight: 800; font-size: clamp(2rem, 6vw, 3rem); line-height: 1.04; margin: 0; }
   .ptext .pline { font-size: clamp(1.16rem, 2.2vw, 1.35rem); color: var(--ink); }
   .pbody { font-size: 1.14rem; line-height: 1.65; margin: 0; white-space: pre-line; text-align: left; justify-self: stretch; }
-  .prole { margin: .3rem 0 0; padding-top: .9rem; border-top: 1px solid var(--ink); font-size: 1.1rem; justify-self: stretch; }
-  .prole span { display: block; font-family: var(--type); font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin-bottom: .2rem; }
+  .prole { margin: .3rem 0 0; padding-top: .9rem; border-top: 1px solid var(--ink); font-family: var(--type); font-size: .9rem; letter-spacing: .1em; line-height: 1.6; text-transform: uppercase; color: var(--red); justify-self: stretch; }
   .pvideo { position: relative; aspect-ratio: 16 / 9; background: var(--ink); border: 1px solid var(--ink); }
   .pvideo iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   .pshelf { display: flex; gap: .9rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .2rem 0 .6rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; min-width: 0; }
