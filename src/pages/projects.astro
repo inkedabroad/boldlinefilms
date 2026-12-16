@@ -112,7 +112,7 @@ const posters = (await Promise.all(shelf.map(async (entry) => {
     modal.showModal(); modal.scrollTop = 0;
   }
   // Closing the preview stops any video and returns the visitor to the same place on the page.
-  modal.addEventListener('close', () => modal.replaceChildren());
+  modal.addEventListener('close', () => { modal.replaceChildren(); if (location.hash) history.replaceState(null, '', location.pathname); });
   modal.addEventListener('click', (event) => { if (event.target === modal) modal.close(); });
 
   /** The page itself: logo, title, line. Nothing else. */
@@ -134,7 +134,11 @@ const posters = (await Promise.all(shelf.map(async (entry) => {
     if (Object.keys(edits).length === 0) return;
     list = starting.map((project) => ({ ...project, ...(edits[project.id] ?? {}) }));
     render();
-  }).catch(() => { /* the starting details stay */ });
+  }).catch(() => { /* the starting details stay */ }).finally(() => {
+    // A link such as /projects/#life-beyond-ink opens that project's preview.
+    const wanted = list.find((p) => p.id === decodeURIComponent(location.hash.slice(1)));
+    if (wanted) open(wanted);
+  });
 </script>
 
 <style is:global>
