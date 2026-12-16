@@ -23,7 +23,7 @@ const data = await Promise.all(projects.map(async (project) => {
   interface Social { label: string; url: string; }
   interface Project {
     id: string; title: string; category: string; line?: string; description?: string; role?: string; link?: string; linkLabel?: string;
-    socials?: Social[]; video?: string; comingSoon?: boolean; art?: string; logoOn?: string; cover?: Photo | null; photos?: Photo[];
+    socials?: Social[]; video?: string; comingSoon?: boolean; art?: string; logoOn?: string; cardColor?: string; cover?: Photo | null; photos?: Photo[];
   }
   const root = document.getElementById('projects')!;
   const modal = document.getElementById('preview') as HTMLDialogElement;
@@ -37,7 +37,7 @@ const data = await Promise.all(projects.map(async (project) => {
   };
   const photoUrl = (id: string) => `/api/journey/photo/${id}`;
 
-  /** The picture for a project: the cover Dakota uploaded, or its logo cut out on the paper. A project with neither shows its name set in the masthead lettering. */
+  /** The picture for a project: the cover Dakota uploaded, or its logo exactly as he made it. A project with neither shows its name set in the masthead lettering. */
   function plate(project: Project, big: boolean): HTMLElement {
     const box = el('span', 'pplate');
     if (project.cover) {
@@ -46,6 +46,8 @@ const data = await Promise.all(projects.map(async (project) => {
       box.append(img);
     } else if (project.art) {
       box.classList.add('logo');
+      if (project.logoOn === 'ink') box.classList.add('ink');
+      if (project.cardColor) { box.classList.add('own'); box.style.background = project.cardColor; }
       const img = el('img'); img.src = project.art; img.alt = ''; img.loading = big ? 'eager' : 'lazy';
       box.append(img);
     } else {
@@ -111,6 +113,8 @@ const data = await Promise.all(projects.map(async (project) => {
       const li = el('li'); const card = el('button', 'pcard'); card.type = 'button';
       card.setAttribute('aria-haspopup', 'dialog');
       card.append(plate(project, false));
+      if (!project.cover && project.art && project.logoOn === 'ink') card.classList.add('ink');
+      if (!project.cover && project.art && project.cardColor) card.style.background = project.cardColor;
       const meta = el('span', 'pmeta');
       meta.append(el('span', 'pnum', String(index + 1).padStart(2, '0')), el('span', 'pcat', project.category));
       card.append(meta, el('strong', undefined, project.title));
@@ -139,6 +143,18 @@ const data = await Promise.all(projects.map(async (project) => {
   .pcard .pplate { padding-bottom: clamp(1rem, 3vw, 1.6rem); margin-bottom: .6rem; border-bottom: 3px double var(--ink); }
   .pplate img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
   .pplate.logo { padding: clamp(.4rem, 2vw, 1.2rem); }
+  .pplate.logo img { mix-blend-mode: multiply; }
+  .pplate.logo.ink img, .pplate.logo.own img { mix-blend-mode: normal; }
+  .pplate.logo.own { padding: 0; }
+  .pplate.logo.own img { transform: scale(1.22); -webkit-mask-image: linear-gradient(90deg, transparent 3%, #000 11%, #000 89%, transparent 97%), linear-gradient(180deg, transparent 12%, #000 20%, #000 76%, transparent 84%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 3%, #000 11%, #000 89%, transparent 97%), linear-gradient(180deg, transparent 12%, #000 20%, #000 76%, transparent 84%); mask-composite: intersect; }
+  .pcard .pplate.own { background: none !important; }
+  .pcard.ink { background: var(--ink); color: var(--paper-2); box-shadow: 4px 4px 0 var(--red); }
+  .pcard.ink .pplate { border-bottom-color: var(--paper-2); }
+  .pcard.ink .pline { color: #D9CFB8; }
+  .pcard.ink .pnum, .pcard.ink .pcat { color: #E0A193; }
+  .pcard.ink:hover strong, .pcard.ink:focus-visible strong { color: #E0A193; }
+  .psheet .pplate.ink { background: var(--ink); border-radius: 12px; padding: 1.6rem; }
+  .psheet .pplate.own { border-radius: 12px; }
   .pplate.photo img { width: 100%; height: 100%; object-fit: cover; border: 1px solid var(--ink); }
   .pplate.word span { font-family: var(--plate); font-size: clamp(2.6rem, 8vw, 4.2rem); line-height: .95; text-align: center; color: var(--ink); }
   @media (prefers-reduced-motion: reduce) { .pcard { transition: none; } }
