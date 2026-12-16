@@ -6,6 +6,7 @@ import portrait from '../assets/photos/dakota.jpg';
 import boxImage from '../assets/links/artist-box.webp';
 import picklesLogo from '../assets/links/dr-pickles-logo.webp';
 import ezLogo from '../assets/links/ez-tattoo-logo.webp';
+import sullenBadge from '../assets/links/sullen-badge.webp';
 import muroLogo from '../assets/links/murostar-logo.png';
 import { socials, artistBox, drPickles, ezTattoo, murostar, shelf, cards, countries } from '../data/links';
 import { lifeBeyondInk, conventions, posterOf } from '../data/films';
@@ -101,6 +102,10 @@ const outside = (href: string) => href.startsWith('http');
         </a>
       </div>
       <p class="hint">Swipe the discounts. Tap a code to copy it and open the shop.</p>
+    </section>
+    <section class="family" aria-label="Sullen Family">
+      <Image class="badge" src={sullenBadge} alt="Sullen badge" width={240} height={240} loading="lazy" />
+      <p>#SULLENFAMILY</p>
     </section>
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
