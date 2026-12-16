@@ -84,7 +84,7 @@ import { projects } from '../data/projects';
       <label>Project<select id="p-id">{projects.map((p) => <option value={p.id}>{p.title}</option>)}</select></label>
       <label>Title<input id="p-title" maxlength="120" required /></label>
       <label>Category<input id="p-category" maxlength="80" /></label>
-      <label>Short description<textarea id="p-line" rows="2" maxlength="300"></textarea></label>
+      <label>Logline<textarea id="p-line" rows="2" maxlength="300"></textarea></label>
       <label>Longer description<textarea id="p-description" rows="8" maxlength="6000"></textarea></label>
       <label>My role<input id="p-role" maxlength="200" /></label>
       <label>Website link<input id="p-link" maxlength="400" inputmode="url" /></label>
@@ -92,7 +92,7 @@ import { projects } from '../data/projects';
       <label>Social links, one per line, the name then the link<textarea id="p-socials" rows="3"></textarea></label>
       <label>Video trailer, a YouTube or Vimeo link<input id="p-video" maxlength="400" inputmode="url" /></label>
       <label class="check"><input type="checkbox" id="p-soon" /> Coming soon</label>
-      <label class="pick">Cover<input id="p-cover-file" type="file" accept="image/*" /></label>
+      <label class="pick">Logo<input id="p-cover-file" type="file" accept="image/*" /></label>
       <ul id="p-cover" class="thumbs"></ul>
       <label class="pick">More photographs<input id="p-files" type="file" accept="image/*" multiple /></label>
       <ul id="p-thumbs" class="thumbs"></ul>
@@ -134,7 +134,7 @@ import { projects } from '../data/projects';
    * Rotation recorded by the camera or phone is applied automatically.
    * `turns` adds quarter turns clockwise, chosen with the Rotate button.
    */
-  async function toJpeg(source: Blob, turns = 0): Promise<{ blob: Blob; w: number; h: number }> {
+  async function toJpeg(source: Blob, turns = 0, paper = ''): Promise<{ blob: Blob; w: number; h: number }> {
     const bitmap = await createImageBitmap(source, { imageOrientation: 'from-image' });
     const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
     const bw = Math.round(bitmap.width * scale), bh = Math.round(bitmap.height * scale);
@@ -142,6 +142,8 @@ import { projects } from '../data/projects';
     const w = sideways ? bh : bw, h = sideways ? bw : bh;
     const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
     const ctx = canvas.getContext('2d')!;
+    // A logo with a see through background is laid on the site's paper colour, so it sits on the page the way it was drawn.
+    if (paper) { ctx.fillStyle = paper; ctx.fillRect(0, 0, w, h); }
     ctx.translate(w / 2, h / 2); ctx.rotate((turns * Math.PI) / 2);
     ctx.drawImage(bitmap, -bw / 2, -bh / 2, bw, bh);
     bitmap.close();
@@ -339,9 +341,9 @@ import { projects } from '../data/projects';
   $('p-id').addEventListener('change', fillProject);
   $('p-cover-file').addEventListener('change', () => { const input = field('p-cover-file'); const file = input.files?.[0]; if (file) pCover = { file, url: URL.createObjectURL(file) }; input.value = ''; drawProjectPhotos(); });
   $('p-files').addEventListener('change', () => { const input = field('p-files'); for (const file of input.files ?? []) pPhotos.push({ file, url: URL.createObjectURL(file) }); input.value = ''; drawProjectPhotos(); });
-  async function sendPhoto(item: Pending): Promise<Photo> {
+  async function sendPhoto(item: Pending, paper = ''): Promise<Photo> {
     if (item.photo) return item.photo;
-    const { blob, w, h } = await toJpeg(item.file!);
+    const { blob, w, h } = await toJpeg(item.file!, 0, paper);
     const res = await api('/photo', { method: 'POST', body: blob, headers: { 'content-type': 'image/jpeg', 'x-photo-width': String(w), 'x-photo-height': String(h) } });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Upload failed.');
     item.photo = (await res.json()).photo; item.file = undefined; item.url = `/api/journey/photo/${item.photo!.id}`;
@@ -352,7 +354,7 @@ import { projects } from '../data/projects';
     const button = $('save-project') as HTMLButtonElement; button.disabled = true;
     try {
       say('project-status', 'Saving');
-      const cover = pCover ? await sendPhoto(pCover) : null;
+      const cover = pCover ? await sendPhoto(pCover, '#F0E8D5') : null;
       const photos: Photo[] = []; for (const item of pPhotos) photos.push(await sendPhoto(item));
       // Each line of social links is a name followed by its link.
       const socials = field('p-socials').value.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => { const parts = line.split(/\s+/); const url = parts.pop() || ''; return { label: parts.join(' '), url }; });

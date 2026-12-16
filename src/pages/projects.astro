@@ -4,6 +4,8 @@ import type { ImageMetadata } from 'astro';
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
 import { projects, projectsIntro } from '../data/projects';
+import { shelf } from '../data/links';
+import { lifeBeyondInk, conventions, posterOf } from '../data/films';
 const files = import.meta.glob<{ default: ImageMetadata }>('../assets/logos/*.{png,webp,jpg}', { eager: true });
 const logoOf = (name?: string) => (name ? Object.entries(files).find(([path]) => path.includes(`/${name}.`))?.[1].default : undefined);
 // The starting details for every project, with its artwork address, handed to the page's script.
@@ -11,23 +13,31 @@ const data = await Promise.all(projects.map(async (project) => {
   const logo = logoOf(project.logo);
   return { ...project, art: logo ? (await getImage({ src: logo, width: 900 })).src : '' };
 }));
+// The film posters from the link page, for the Life Beyond Ink preview. Same list, same films.
+const allFilms = [...lifeBeyondInk, ...conventions];
+const posters = (await Promise.all(shelf.map(async (entry) => {
+  const film = allFilms.find((f) => f.id === entry.film); const poster = film && posterOf(film);
+  return film?.youtube && poster ? { title: entry.title, href: `https://youtu.be/${film.youtube}`, src: (await getImage({ src: poster, height: 680 })).src } : null;
+}))).filter(Boolean);
 ---
 <Base title="Projects" description="The projects of Dakota Weik, tattoo ethnographer and filmmaker, and his role in each.">
   <PageHead title="Projects"><p>{projectsIntro}</p></PageHead>
-  <ol class="pgrid" id="projects" data-projects={JSON.stringify(data)}></ol>
+  <ol class="plist" id="projects" data-projects={JSON.stringify(data)} data-posters={JSON.stringify(posters)}></ol>
   <dialog class="pmodal" id="preview" aria-labelledby="preview-title"></dialog>
 </Base>
 
 <script>
   interface Photo { id: string; w: number; h: number; }
   interface Social { label: string; url: string; }
+  interface Poster { title: string; href: string; src: string; }
   interface Project {
-    id: string; title: string; category: string; line?: string; description?: string; role?: string; link?: string; linkLabel?: string;
-    socials?: Social[]; video?: string; comingSoon?: boolean; art?: string; logoOn?: string; cardColor?: string; cover?: Photo | null; photos?: Photo[];
+    id: string; title: string; line?: string; description?: string; role?: string; link?: string; linkLabel?: string;
+    socials?: Social[]; video?: string; comingSoon?: boolean; art?: string; cover?: Photo | null; photos?: Photo[];
   }
   const root = document.getElementById('projects')!;
   const modal = document.getElementById('preview') as HTMLDialogElement;
   const starting: Project[] = JSON.parse(root.dataset.projects || '[]');
+  const posters: Poster[] = JSON.parse(root.dataset.posters || '[]');
   let list = starting;
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
     const node = document.createElement(tag);
@@ -37,20 +47,13 @@ const data = await Promise.all(projects.map(async (project) => {
   };
   const photoUrl = (id: string) => `/api/journey/photo/${id}`;
 
-  /** The picture for a project: the cover Dakota uploaded, or its logo exactly as he made it. A project with neither shows its title and line alone. */
-  function plate(project: Project, big: boolean): HTMLElement | null {
-    const box = el('span', 'pplate');
-    if (project.cover) {
-      box.classList.add('photo');
-      const img = el('img'); img.src = photoUrl(project.cover.id); img.width = project.cover.w; img.height = project.cover.h; img.alt = ''; img.loading = big ? 'eager' : 'lazy';
-      box.append(img);
-    } else if (project.art) {
-      box.classList.add('logo');
-      if (project.cardColor) box.classList.add('own');
-      const img = el('img'); img.src = project.art; img.alt = ''; img.loading = big ? 'eager' : 'lazy';
-      box.append(img);
-    } else return null;
-    return box;
+  /** The project's logo in its own sized box: the one Dakota uploaded, or the one that came with the site. A project with neither gets no box. */
+  function logo(project: Project): HTMLElement | null {
+    const src = project.cover ? photoUrl(project.cover.id) : project.art;
+    if (!src) return null;
+    const box = el('span', 'plogo'); box.dataset.logo = project.cover ? 'own' : project.id;
+    const img = el('img'); img.src = src; img.alt = `${project.title} logo`;
+    box.append(img); return box;
   }
 
   /** A YouTube or Vimeo link turned into its player address. */
@@ -70,23 +73,31 @@ const data = await Promise.all(projects.map(async (project) => {
     return a;
   }
 
-  function open(project: Project, index: number) {
+  /** The preview: logo, title and line, description, role, video, film posters for Life Beyond Ink, photographs, links. Empty parts are left out. */
+  function open(project: Project) {
     const close = el('button', 'pclose', 'Close'); close.type = 'button'; close.addEventListener('click', () => modal.close());
     const sheet = el('article', 'psheet');
-    const top = plate(project, true); if (top) sheet.append(top);
+    const mark = logo(project); if (mark) sheet.append(mark);
     const text = el('div', 'ptext');
-    text.append(el('p', 'pcat', project.category));
     const title = el('h2', undefined, project.title); title.id = 'preview-title'; text.append(title);
-    if (project.comingSoon) text.append(el('p', 'psoon', 'Coming soon'));
     if (project.line) text.append(el('p', 'pline', project.line));
+    if (project.comingSoon) text.append(el('p', 'psoon', 'Coming soon'));
     if (project.description) project.description.split(/\n{2,}/).forEach((para) => text.append(el('p', 'pbody', para)));
     if (project.role) { const role = el('p', 'prole'); role.append(el('span', undefined, 'My role'), project.role); text.append(role); }
     sheet.append(text);
     const embed = project.video ? player(project.video) : '';
     if (embed) {
       const frame = el('div', 'pvideo'); const iframe = el('iframe');
-      iframe.src = embed; iframe.title = `${project.title} video`; iframe.allow = 'fullscreen; picture-in-picture'; iframe.allowFullscreen = true; iframe.loading = 'lazy';
+      iframe.src = embed; iframe.title = `${project.title} video`; iframe.allow = 'fullscreen; picture-in-picture'; iframe.allowFullscreen = true;
       frame.append(iframe); sheet.append(frame);
+    }
+    if (project.id === 'life-beyond-ink' && posters.length) {
+      const shelf = el('div', 'pshelf'); shelf.tabIndex = 0; shelf.setAttribute('role', 'region'); shelf.setAttribute('aria-label', 'Film posters. Swipe to explore');
+      posters.forEach((poster) => {
+        const a = outLink(poster.href, '', 'pposter'); a.setAttribute('aria-label', `Watch ${poster.title} in a new tab`);
+        const img = el('img'); img.src = poster.src; img.alt = poster.title; img.loading = 'lazy'; a.append(img); shelf.append(a);
+      });
+      sheet.append(shelf);
     }
     if (project.photos?.length) {
       const prints = el('div', 'pprints');
@@ -104,16 +115,16 @@ const data = await Promise.all(projects.map(async (project) => {
   modal.addEventListener('close', () => modal.replaceChildren());
   modal.addEventListener('click', (event) => { if (event.target === modal) modal.close(); });
 
+  /** The page itself: logo, title, line. Nothing else. */
   function render() {
-    root.replaceChildren(...list.map((project, index) => {
-      const li = el('li'); const card = el('button', 'pcard'); card.type = 'button';
-      card.setAttribute('aria-haspopup', 'dialog');
-      const top = plate(project, false); if (top) card.append(top);
-      card.append(el('strong', undefined, project.title));
-      if (project.line) card.append(el('span', 'pline', project.line));
-      if (project.comingSoon) card.append(el('span', 'psoon', 'Coming soon'));
-      card.addEventListener('click', () => open(project, index));
-      li.append(card); return li;
+    root.replaceChildren(...list.map((project) => {
+      const li = el('li'); const row = el('button', 'prow'); row.type = 'button'; row.setAttribute('aria-haspopup', 'dialog');
+      const mark = logo(project); if (mark) row.append(mark);
+      row.append(el('strong', undefined, project.title));
+      if (project.line) row.append(el('span', 'pline', project.line));
+      if (project.comingSoon) row.append(el('span', 'psoon', 'Coming soon'));
+      row.addEventListener('click', () => open(project));
+      li.append(row); return li;
     }));
   }
   render();
@@ -127,45 +138,60 @@ const data = await Promise.all(projects.map(async (project) => {
 </script>
 
 <style is:global>
-  .pgrid { list-style: none; padding: 0; margin: 0 auto; max-width: 1040px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(3rem, 7vw, 5rem) clamp(2rem, 6vw, 5rem); }
-  .pgrid li { display: flex; }
-  .pcard { display: grid; gap: .5rem; width: 100%; padding: 0; background: none; border: 0; text-align: center; justify-items: center; color: var(--ink); font: inherit; cursor: pointer; align-content: start; }
-  .pcard:focus-visible { outline: 2px solid var(--red); outline-offset: 10px; }
-  .pplate { display: flex; align-items: center; justify-content: center; width: 100%; height: clamp(200px, 30vw, 280px); margin-bottom: .9rem; }
-  .pplate img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
-  .pplate.logo:not(.own) img { mix-blend-mode: multiply; }
-  .pplate.logo img[src*='life-beyond-ink'] { mix-blend-mode: normal; }
-  .pplate.own img { mix-blend-mode: normal; }
-  .pplate.photo img { border: 1px solid var(--ink); padding: 7px; background: var(--paper-2); }
-  .pplate.word span { font-family: var(--plate); font-size: clamp(2.8rem, 9vw, 4.4rem); line-height: .95; text-align: center; color: var(--ink); }
-  .pcat { font-family: var(--type); font-size: .82rem; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin: 0; }
-  .pcard strong { font-family: var(--display); font-weight: 800; font-size: clamp(1.7rem, 3.6vw, 2.3rem); line-height: 1.06; }
-  .pcard:hover strong, .pcard:focus-visible strong { color: var(--red); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-  .pline { font-style: italic; font-size: 1.14rem; line-height: 1.45; color: var(--ink-2); margin: 0; max-width: 30rem; }
-  .psoon { font-family: var(--type); font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; padding: .45rem .8rem .3rem; border: 1px dashed var(--ink); border-radius: 999px; margin: .3rem 0 0; width: max-content; }
-  @media (max-width: 700px) {
-    .pgrid { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    .pgrid li { padding: 2.6rem 0; border-bottom: 3px double var(--ink); }
-    .pgrid li:first-child { padding-top: .5rem; }
-    .pgrid li:last-child { border-bottom: 0; }
+  /* One project after another: logo, title, line, rule. Everything sits in normal flow, and every logo has its own sized box. */
+  .plist { list-style: none; padding: 0; margin: 0 auto; max-width: 640px; }
+  .plist li { border-bottom: 1px solid var(--ink); }
+  .plist li:last-child { border-bottom: 0; }
+  .prow { display: flex; flex-direction: column; align-items: center; gap: .55rem; width: 100%; padding: clamp(2.2rem, 6vw, 3.2rem) 0; background: none; border: 0; color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
+  .plist li:first-child .prow { padding-top: .4rem; }
+  .prow:focus-visible { outline: 2px solid var(--red); outline-offset: -4px; }
+  .plogo { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 100%; height: 180px; margin-bottom: 1rem; overflow: hidden; }
+  .plogo img { display: block; width: auto; height: auto; max-width: min(260px, 100%); max-height: 180px; object-fit: contain; }
+  /* Tall crests get a little more height. The wide wordmarks get a little more width. */
+  .plogo[data-logo='halls-of-ink'], .plogo[data-logo='halls-of-ink-foundation'] { height: 220px; }
+  .plogo[data-logo='halls-of-ink'] img, .plogo[data-logo='halls-of-ink-foundation'] img { max-height: 220px; }
+  .plogo[data-logo='life-beyond-ink'] { height: 130px; }
+  .plogo[data-logo='life-beyond-ink'] img { max-width: min(300px, 100%); max-height: 130px; }
+  .plogo[data-logo='indigenous-revival'] img { max-width: min(280px, 100%); }
+  .plogo[data-logo='dr-pickles'] { height: 190px; }
+  .plogo[data-logo='dr-pickles'] img { max-width: min(230px, 100%); max-height: 190px; }
+  @media (min-width: 760px) {
+    .plogo { height: 220px; }
+    .plogo img { max-width: 340px; max-height: 220px; }
+    .plogo[data-logo='halls-of-ink'], .plogo[data-logo='halls-of-ink-foundation'] { height: 270px; }
+    .plogo[data-logo='halls-of-ink'] img, .plogo[data-logo='halls-of-ink-foundation'] img { max-height: 270px; }
+    .plogo[data-logo='life-beyond-ink'] { height: 170px; }
+    .plogo[data-logo='life-beyond-ink'] img { max-width: 400px; max-height: 170px; }
+    .plogo[data-logo='indigenous-revival'] img { max-width: 360px; }
+    .plogo[data-logo='dr-pickles'] { height: 240px; }
+    .plogo[data-logo='dr-pickles'] img { max-width: 290px; max-height: 240px; }
   }
+  .prow strong { font-family: var(--display); font-weight: 800; font-size: clamp(1.7rem, 3.6vw, 2.2rem); line-height: 1.08; }
+  .prow:hover strong, .prow:focus-visible strong { color: var(--red); }
+  .pline { font-style: italic; font-size: 1.14rem; line-height: 1.45; color: var(--ink-2); margin: 0; max-width: 32rem; }
+  .psoon { font-family: var(--type); font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin: .2rem 0 0; }
 
-  .pmodal { width: min(860px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--ink); border-radius: 16px; background: var(--paper); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
+  .pmodal { width: min(820px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--ink); border-radius: 14px; background: var(--paper); color: var(--ink); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
   .pmodal::backdrop { background: rgba(20, 17, 12, .78); }
   .pclose { position: sticky; top: .7rem; float: right; margin: .7rem .7rem 0 0; z-index: 2; font-family: var(--type); font-size: .82rem; letter-spacing: .1em; text-transform: uppercase; min-height: 44px; padding: .15rem 1.1rem 0; background: var(--ink); color: var(--paper-2); border: 0; border-radius: 999px; cursor: pointer; }
-  .psheet { padding: clamp(1.1rem, 4vw, 2.2rem); display: grid; gap: 1.4rem; clear: both; }
-  .psheet .pplate { height: min(280px, 50vw); margin: 0; }
-  .ptext { display: grid; gap: .7rem; }
-  .ptext h2 { font-family: var(--display); font-weight: 800; font-size: clamp(2.1rem, 6vw, 3.4rem); line-height: 1.02; margin: 0; }
-  .ptext .pline { font-size: clamp(1.2rem, 2.2vw, 1.45rem); color: var(--ink); }
-  .pbody { font-size: 1.14rem; line-height: 1.65; margin: 0; white-space: pre-line; }
-  .prole { margin: .3rem 0 0; padding-top: .9rem; border-top: 1px solid var(--ink); font-size: 1.1rem; }
+  .psheet { padding: clamp(1.1rem, 4vw, 2.2rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; clear: both; }
+  .psheet .plogo { margin: 0; }
+  .ptext { display: grid; gap: .7rem; text-align: center; justify-items: center; }
+  .ptext h2 { font-family: var(--display); font-weight: 800; font-size: clamp(2rem, 6vw, 3rem); line-height: 1.04; margin: 0; }
+  .ptext .pline { font-size: clamp(1.16rem, 2.2vw, 1.35rem); color: var(--ink); }
+  .pbody { font-size: 1.14rem; line-height: 1.65; margin: 0; white-space: pre-line; text-align: left; justify-self: stretch; }
+  .prole { margin: .3rem 0 0; padding-top: .9rem; border-top: 1px solid var(--ink); font-size: 1.1rem; justify-self: stretch; }
   .prole span { display: block; font-family: var(--type); font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin-bottom: .2rem; }
   .pvideo { position: relative; aspect-ratio: 16 / 9; background: var(--ink); border: 1px solid var(--ink); }
   .pvideo iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .pshelf { display: flex; gap: .9rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .2rem 0 .6rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; min-width: 0; }
+  .pshelf::-webkit-scrollbar { display: none; }
+  .pshelf:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+  .pposter { flex: 0 0 auto; scroll-snap-align: center; border: 1px solid var(--ink); border-radius: 12px; overflow: hidden; background: var(--paper-2); }
+  .pposter img { display: block; height: clamp(240px, 60vw, 320px); width: auto; }
   .pprints { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .8rem; }
   .pprints img { display: block; width: 100%; height: auto; border: 1px solid var(--ink); padding: 6px; background: var(--paper-2); }
-  .plinks { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; align-items: center; }
+  .plinks { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; align-items: center; justify-content: center; }
   .psocial { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--type); font-size: .9rem; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; border-bottom: 2px solid var(--red); }
   .psocial:hover { color: var(--red); }
   @media (max-width: 700px) { .pmodal { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; } }
