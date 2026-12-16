@@ -108,7 +108,10 @@ export async function visited(store: JourneyStore): Promise<Array<{ code: string
     .map((code) => ({ code, name: countryByCode.get(code)!.name })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function handleJourney(req: Request, store: JourneyStore, password: string): Promise<Response> {
+/** Fixes spelling, grammar and punctuation in each piece of text, returning the pieces in the same order. */
+export type Proofreader = (pieces: string[]) => Promise<string[]>;
+
+export async function handleJourney(req: Request, store: JourneyStore, password: string, proofread?: Proofreader): Promise<Response> {
   const path = new URL(req.url).pathname.replace(/\/+$/, '');
   const method = req.method.toUpperCase();
   const photoMatch = path.match(/^\/api\/journey\/photo\/([a-z0-9]+)$/);
@@ -184,6 +187,25 @@ export async function handleJourney(req: Request, store: JourneyStore, password:
     }
     await store.setSettings(settings);
     return json({ name: settings.journalName ?? '', projects: settings.projects ?? {}, pages: settings.countries ?? {} });
+  }
+
+  if (method === 'POST' && path === '/api/journey/proofread') {
+    if (!proofread) return json({ error: 'The writing check is switched off until ANTHROPIC_API_KEY is set in Netlify.' }, 503);
+    let body: any;
+    try { body = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
+    const pieces = Array.isArray(body?.pieces) ? body.pieces.slice(0, 120).map((p: unknown) => clean(p, 60000)) : null;
+    if (!pieces) return json({ error: 'Bad request' }, 400);
+    if (pieces.join('').length > 40000) return json({ error: 'That is a lot of writing at once. Check it in two parts.' }, 413);
+    if (pieces.every((p: string) => !p)) return json({ pieces });
+    try {
+      const fixed = await proofread(pieces);
+      if (!Array.isArray(fixed) || fixed.length !== pieces.length) throw new Error('shape');
+      // Empty pieces stay empty, and anything that came back odd keeps Dakota's original.
+      return json({ pieces: pieces.map((original: string, i: number) => (original && typeof fixed[i] === 'string' && fixed[i].trim() ? fixed[i] : original)) });
+    } catch (error) {
+      console.error('proofread', error);
+      return json({ error: 'The writing check could not run right now. Your writing is unchanged.' }, 502);
+    }
   }
 
   if (method === 'PUT' && path === '/api/journey/countries') {

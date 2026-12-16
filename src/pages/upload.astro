@@ -18,7 +18,7 @@ import { projects } from '../data/projects';
   <div id="studio" hidden>
     <form id="entry" class="panel">
       <h2 id="entry-title">New entry</h2>
-      <label>Title, or leave empty for a short note<input id="title" maxlength="160" /></label>
+      <label>Title, or leave empty for a short note<input id="title" maxlength="160" spellcheck="true" autocapitalize="sentences" autocorrect="on" /></label>
       <label>Date<input id="date" type="date" /></label>
       <label>Country
         <select id="country">
@@ -27,9 +27,11 @@ import { projects } from '../data/projects';
         </select>
       </label>
       <label>City<input id="city" maxlength="140" /></label>
-      <label>Writing<textarea id="story" rows="10" maxlength="60000"></textarea></label>
+      <label>Writing<textarea id="story" rows="10" maxlength="60000" spellcheck="true" autocapitalize="sentences" autocorrect="on"></textarea></label>
       <label class="pick">Photographs, up to 100<input id="files" type="file" accept="image/*" multiple /></label>
       <ul id="thumbs" class="thumbs"></ul>
+      <div class="row"><button type="button" class="button quiet" id="check-entry">Check my writing</button></div>
+      <div class="fixes" id="entry-fixes" hidden></div>
       <details class="films">
         <summary>Link my films</summary>
         <div class="checks">
@@ -64,7 +66,9 @@ import { projects } from '../data/projects';
     <form class="panel" id="country-page">
       <h2>Country pages</h2>
       <label>Country<select id="c-code"></select></label>
-      <label>Introduction<textarea id="c-intro" rows="5" maxlength="6000"></textarea></label>
+      <label>Introduction<textarea id="c-intro" rows="5" maxlength="6000" spellcheck="true" autocapitalize="sentences" autocorrect="on"></textarea></label>
+      <div class="row"><button type="button" class="button quiet" id="check-country">Check my writing</button></div>
+      <div class="fixes" id="country-fixes" hidden></div>
       <label>Visits<input id="c-visits" maxlength="200" /></label>
       <label>Places, one per line. Add the dates after a comma<textarea id="c-places" rows="4"></textarea></label>
       <details class="films">
@@ -157,7 +161,7 @@ import { projects } from '../data/projects';
     $('thumbs').replaceChildren(...draft.map((item, i) => {
       const li = document.createElement('li');
       const img = document.createElement('img'); img.loading = 'lazy'; img.decoding = 'async'; img.src = item.url; img.alt = ''; img.style.transform = `rotate(${item.turns * 90}deg)`;
-      const caption = document.createElement('input'); caption.type = 'text'; caption.maxLength = 400; caption.placeholder = 'Caption'; caption.value = item.caption; caption.setAttribute('aria-label', `Caption for photograph ${i + 1}`);
+      const caption = document.createElement('input'); caption.type = 'text'; caption.maxLength = 400; caption.placeholder = 'Caption'; caption.spellcheck = true; caption.setAttribute('autocapitalize', 'sentences'); caption.setAttribute('autocorrect', 'on'); caption.value = item.caption; caption.setAttribute('aria-label', `Caption for photograph ${i + 1}`);
       caption.addEventListener('input', () => { item.caption = caption.value; });
       const cover = document.createElement('label'); cover.className = 'check';
       const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'cover'; radio.checked = item.cover;
@@ -444,6 +448,49 @@ import { projects } from '../data/projects';
     say('name-status', 'Saved. The menu shows the new name.');
   });
 
+  // Writing check: spelling, grammar and punctuation, shown as suggestions Dakota can take or leave.
+  interface Piece { label: string; get: () => string; set: (value: string) => void; }
+  async function checkWriting(pieces: Piece[], box: HTMLElement, button: HTMLButtonElement) {
+    const originals = pieces.map((p) => p.get());
+    if (originals.every((t) => !t.trim())) { box.hidden = false; box.textContent = 'Write something first, then check it.'; return; }
+    button.disabled = true; const label = button.textContent; button.textContent = 'Checking';
+    try {
+      const res = await api('/proofread', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pieces: originals }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'The writing check could not run right now.');
+      const fixed: string[] = data.pieces;
+      const changes = pieces.map((piece, i) => ({ piece, before: originals[i], after: fixed[i] })).filter((c) => c.before.trim() && c.after !== c.before);
+      box.hidden = false; box.replaceChildren();
+      if (changes.length === 0) { box.textContent = 'All clear. Your writing reads correctly.'; return; }
+      const head = document.createElement('p'); head.className = 'fixes-head'; head.textContent = `${changes.length} ${changes.length === 1 ? 'piece has' : 'pieces have'} suggested fixes.`; box.append(head);
+      changes.forEach((change) => {
+        const item = document.createElement('div'); item.className = 'fix';
+        const name = document.createElement('strong'); name.textContent = change.piece.label;
+        const after = document.createElement('p'); after.textContent = change.after;
+        const use = document.createElement('button'); use.type = 'button'; use.textContent = 'Use this';
+        use.addEventListener('click', () => { change.piece.set(change.after); item.remove(); if (!box.querySelector('.fix')) box.hidden = true; });
+        item.append(name, after, use); box.append(item);
+      });
+      const all = document.createElement('button'); all.type = 'button'; all.className = 'button'; all.textContent = 'Use all fixes';
+      all.addEventListener('click', () => { changes.forEach((c) => c.piece.set(c.after)); box.hidden = true; });
+      const keep = document.createElement('button'); keep.type = 'button'; keep.className = 'plain'; keep.textContent = 'Keep mine';
+      keep.addEventListener('click', () => { box.hidden = true; });
+      const row = document.createElement('div'); row.className = 'row'; row.append(all, keep); box.append(row);
+    } catch (error) { box.hidden = false; box.textContent = (error as Error).message; }
+    finally { button.disabled = false; button.textContent = label; }
+  }
+  $('check-entry').addEventListener('click', () => {
+    const pieces: Piece[] = [
+      { label: 'Title', get: () => field('title').value, set: (v) => { field('title').value = v; } },
+      { label: 'Writing', get: () => field('story').value, set: (v) => { field('story').value = v; } },
+      ...draft.map((item, i) => ({ label: `Caption ${i + 1}`, get: () => item.caption, set: (v: string) => { item.caption = v; drawThumbs(); } })),
+    ];
+    void checkWriting(pieces, $('entry-fixes'), $('check-entry') as HTMLButtonElement);
+  });
+  $('check-country').addEventListener('click', () => {
+    void checkWriting([{ label: 'Introduction', get: () => field('c-intro').value, set: (v) => { field('c-intro').value = v; } }], $('country-fixes'), $('check-country') as HTMLButtonElement);
+  });
+
   // Stay unlocked while this browser tab is open
   try { const saved = sessionStorage.getItem(KEY); if (saved) void unlock(saved); } catch { /* ask for the password */ }
 </script>
@@ -497,4 +544,10 @@ import { projects } from '../data/projects';
   .chips :global(li) { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: .6rem; align-items: center; padding: .3rem .4rem .3rem .7rem; border: 1px solid var(--ink); border-radius: 10px; background: #fffdf6; }
   .chips :global(img) { width: 28px; height: 21px; object-fit: cover; border: 1px solid var(--ink); }
   .chips :global(button) { font-family: var(--type); font-size: .76rem; background: none; border: 0; color: var(--red); min-height: 44px; padding: 0 .5rem; cursor: pointer; text-decoration: underline; }
+  .fixes { display: grid; gap: .8rem; padding: 1rem; border: 1px dashed var(--ink); border-radius: 12px; background: #fffdf6; font-size: 1rem; }
+  .fixes :global(.fixes-head) { margin: 0; font-family: var(--type); font-size: .86rem; letter-spacing: .06em; color: var(--red); }
+  .fixes :global(.fix) { display: grid; gap: .3rem; padding-bottom: .8rem; border-bottom: 1px solid var(--ink); }
+  .fixes :global(.fix strong) { font-family: var(--type); font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; }
+  .fixes :global(.fix p) { margin: 0; white-space: pre-line; line-height: 1.5; }
+  .fixes :global(.fix button) { justify-self: start; font-family: var(--type); font-size: .8rem; background: none; border: 1px solid var(--ink); border-radius: 999px; min-height: 44px; padding: 0 1rem; cursor: pointer; }
 </style>
