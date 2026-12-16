@@ -1,11 +1,11 @@
 ---
-// Writing now lives in Along the Way. Old links land on the same entry there.
+// Writing now lives in Travels. Old links land on the same entry there.
 import Base from '../layouts/Base.astro';
 ---
-<Base title="Along the Way">
+<Base title="Travels">
   <meta slot="head" name="robots" content="noindex" />
   <noscript slot="head"><meta http-equiv="refresh" content="0; url=/journal/" /></noscript>
-  <p class="moved"><a href="/journal/">Continue to Along the Way</a></p>
+  <p class="moved"><a href="/journal/">Continue to Travels</a></p>
 </Base>
 <script is:inline>
   (function () { var id = new URLSearchParams(location.search).get('read'); location.replace(id && /^[a-z0-9]+$/.test(id) ? '/journal/entries/?entry=' + id : '/journal/entries/'); })();

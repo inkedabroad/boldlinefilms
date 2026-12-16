@@ -4,7 +4,7 @@ import Base from '../../layouts/Base.astro';
 import { allCountries, slugOf } from '../../data/countries';
 const slugs = Object.fromEntries(allCountries.map((c) => [c.code, slugOf(c.name)]));
 ---
-<Base title="Along the Way">
+<Base title="Travels">
   <meta slot="head" name="robots" content="noindex" />
   <noscript slot="head"><meta http-equiv="refresh" content="0; url=/journal/" /></noscript>
   <p class="moved" id="moved" data-slugs={JSON.stringify(slugs)}><a href="/journal/">Continue</a></p>

@@ -4,7 +4,7 @@ import { lifeBeyondInk, conventions, posterOf, watchUrl, type Film } from './fil
 
 /** The section's starting name and description. Dakota can change the name on his desk, and the site follows. */
 export const journal = {
-  title: 'Along the Way',
+  title: 'Travels',
   description: 'A personal collection of places, people and experiences from around the world.',
   mapTitle: 'The Journey So Far',
 } as const;
