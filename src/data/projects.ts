@@ -19,7 +19,7 @@ export const projects: Project[] = [
     link: 'https://lifebeyondinkseries.com', linkLabel: 'Explore Life Beyond Ink',
     socials: [{ label: 'Instagram', url: 'https://instagram.com/lifebeyondinkseries' }] },
   { id: 'indigenous-revival', title: 'Indigenous Revival', category: 'Film series', logo: 'indigenous-revival',
-    line: 'Exploring living Indigenous tattoo traditions and the people preserving them for future generations.', role: 'Creator, writer and director',
+    line: 'I travel the world documenting ancestral tattoo traditions and the people keeping them alive.', role: 'Creator, writer and director',
     video: 'https://vimeo.com/1254355848/bb9e4709e7', socials: [{ label: 'Instagram', url: 'https://instagram.com/indigenousrevivalseries' }] },
   { id: 'halls-of-ink', title: 'The Halls of Ink Museum', category: 'Museum and archive', logo: 'halls-of-ink',
     line: 'A digital museum dedicated to documenting and preserving the art, history and culture of tattooing.', role: 'Founder and creator',
