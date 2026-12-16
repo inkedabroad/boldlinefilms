@@ -43,7 +43,8 @@ export const cards: LinkCard[] = [
 
 /**
  * Countries strip under the masthead on the link page: every country Dakota has been to (his list, 16 December 2026), A to Z.
- * Countries only.
+ * Countries only, by Dakota's rule: the 195 recognized countries (193 United Nations members, Vatican City, Palestine) plus Kosovo.
+ * England, Scotland, Wales and Northern Ireland count once, as United Kingdom.
  */
 export const countries: string[] = [
   'Albania',
@@ -63,7 +64,6 @@ export const countries: string[] = [
   'Costa Rica',
   'Croatia',
   'Dominican Republic',
-  'England',
   'Estonia',
   'France',
   'Germany',
@@ -87,7 +87,6 @@ export const countries: string[] = [
   'Netherlands',
   'New Zealand',
   'North Macedonia',
-  'Northern Ireland',
   'Panama',
   'Philippines',
   'Poland',
@@ -100,9 +99,9 @@ export const countries: string[] = [
   'Slovenia',
   'Spain',
   'Switzerland',
-  'Taiwan',
   'Trinidad and Tobago',
   'Turkey',
+  'United Kingdom',
   'United States',
   'Vatican City',
 ];
