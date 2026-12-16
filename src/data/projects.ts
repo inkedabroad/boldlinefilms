@@ -1,7 +1,7 @@
 /**
  * Dakota's projects, in his order. These are the starting details.
  * Anything he changes on the private desk is saved on the site and takes over from what is written here.
- * `logo` names a file in src/assets/logos, shown until he uploads a cover. `logoOn: 'ink'` sets a light logo on a dark plate.
+ * `logo` names a file in src/assets/logos, shown until he uploads a cover. The logos are cut out, so they sit straight on the paper.
  * A project with no `line` shows none until he writes one.
  */
 export interface Social { label: string; url: string; }
@@ -14,10 +14,10 @@ export interface Project {
 export const projectsIntro = 'An ongoing exploration of tattooing, art, culture and humanity.';
 
 export const projects: Project[] = [
-  { id: 'life-beyond-ink', title: 'Life Beyond Ink', category: 'Original film series', logo: 'life-beyond-ink', logoOn: 'ink',
+  { id: 'life-beyond-ink', title: 'Life Beyond Ink', category: 'Original film series', logo: 'life-beyond-ink',
     line: 'Inside the lives of the world’s most extraordinary tattoo artists.', role: 'Creator, writer, director and editor',
     link: 'https://lifebeyondinkseries.com', linkLabel: 'Explore Life Beyond Ink' },
-  { id: 'indigenous-revival', title: 'Indigenous Revival', category: 'Film series', logo: 'indigenous-revival', logoOn: 'print',
+  { id: 'indigenous-revival', title: 'Indigenous Revival', category: 'Film series', logo: 'indigenous-revival',
     line: 'Exploring living indigenous tattoo traditions and the people preserving them for future generations.', role: 'Creator, writer and director',
     video: 'https://vimeo.com/1254355848/bb9e4709e7', socials: [{ label: 'Instagram', url: 'https://instagram.com/indigenousrevivalseries' }] },
   { id: 'halls-of-ink', title: 'The Halls of Ink', category: 'Museum and archive', logo: 'halls-of-ink',
@@ -30,7 +30,7 @@ export const projects: Project[] = [
   { id: 'tattooing', title: 'Tattooing', category: 'Personal artistic practice',
     line: 'My journey as a tattooer, developing my craft through drawing, painting and tattooing.', role: 'Tattoo artist',
     socials: [{ label: 'Instagram', url: 'https://instagram.com/inkedabroadtattoo' }] },
-  { id: 'dr-pickles', title: 'Dr Pickles', category: 'Creative partnership', logo: 'dr-pickles', logoOn: 'print',
+  { id: 'dr-pickles', title: 'Dr Pickles', category: 'Creative partnership', logo: 'dr-pickles',
     line: 'My ongoing work and creative collaboration with Dr Pickles.', role: 'Director of Brand Development USA',
     link: 'https://drpickles.com/en-us?sca_ref=10916654.6E7I9MqFnhlG0VLD', linkLabel: 'Visit Dr Pickles' },
   { id: 'tattoo-school', title: 'Tattoo School', category: 'Scripted comedy', comingSoon: true,

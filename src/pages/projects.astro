@@ -37,19 +37,19 @@ const data = await Promise.all(projects.map(async (project) => {
   };
   const photoUrl = (id: string) => `/api/journey/photo/${id}`;
 
-  /** The picture for a project: the cover Dakota uploaded, or its logo, or a plain plate with its name. */
-  function plate(project: Project, index: number, big: boolean): HTMLElement {
+  /** The picture for a project: the cover Dakota uploaded, or its logo cut out on the paper. A project with neither shows its name set in the masthead lettering. */
+  function plate(project: Project, big: boolean): HTMLElement {
     const box = el('span', 'pplate');
     if (project.cover) {
       box.classList.add('photo');
       const img = el('img'); img.src = photoUrl(project.cover.id); img.width = project.cover.w; img.height = project.cover.h; img.alt = ''; img.loading = big ? 'eager' : 'lazy';
       box.append(img);
     } else if (project.art) {
-      box.classList.add(project.logoOn === 'ink' ? 'ink' : project.logoOn === 'print' ? 'print' : 'logo');
+      box.classList.add('logo');
       const img = el('img'); img.src = project.art; img.alt = ''; img.loading = big ? 'eager' : 'lazy';
       box.append(img);
     } else {
-      box.classList.add('plain');
+      box.classList.add('word');
       box.append(el('span', undefined, project.title));
     }
     return box;
@@ -75,7 +75,7 @@ const data = await Promise.all(projects.map(async (project) => {
   function open(project: Project, index: number) {
     const close = el('button', 'pclose', 'Close'); close.type = 'button'; close.addEventListener('click', () => modal.close());
     const sheet = el('article', 'psheet');
-    sheet.append(plate(project, index, true));
+    sheet.append(plate(project, true));
     const text = el('div', 'ptext');
     text.append(el('p', 'pcat', project.category));
     const title = el('h2', undefined, project.title); title.id = 'preview-title'; text.append(title);
@@ -110,7 +110,7 @@ const data = await Promise.all(projects.map(async (project) => {
     root.replaceChildren(...list.map((project, index) => {
       const li = el('li'); const card = el('button', 'pcard'); card.type = 'button';
       card.setAttribute('aria-haspopup', 'dialog');
-      card.append(plate(project, index, false));
+      card.append(plate(project, false));
       const meta = el('span', 'pmeta');
       meta.append(el('span', 'pnum', String(index + 1).padStart(2, '0')), el('span', 'pcat', project.category));
       card.append(meta, el('strong', undefined, project.title));
@@ -131,23 +131,22 @@ const data = await Promise.all(projects.map(async (project) => {
 </script>
 
 <style is:global>
-  .pgrid { list-style: none; padding: 0; margin: 0 auto; max-width: 1080px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.8rem, 4vw, 3rem) clamp(1.4rem, 3.4vw, 2.6rem); }
-  .pcard { display: grid; gap: .45rem; width: 100%; padding: 0; background: none; border: 0; text-align: left; color: var(--ink); font: inherit; cursor: pointer; align-content: start; }
-  .pplate { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; border: 1px solid var(--ink); background: var(--paper-2); overflow: hidden; padding: 8px; }
+  .pgrid { list-style: none; padding: 0; margin: 0 auto; max-width: 1080px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.6rem, 3.6vw, 2.6rem); }
+  .pgrid li { display: flex; }
+  .pcard { display: grid; gap: .45rem; width: 100%; padding: clamp(1.1rem, 3vw, 1.8rem); background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; box-shadow: 4px 4px 0 var(--ink); text-align: left; color: var(--ink); font: inherit; cursor: pointer; align-content: start; transition: transform .15s ease, box-shadow .15s ease; }
+  .pcard:hover, .pcard:focus-visible { transform: translate(-1px, -1px); box-shadow: 6px 6px 0 var(--red); border-color: var(--red); outline: none; }
+  .pplate { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; overflow: hidden; }
+  .pcard .pplate { padding-bottom: clamp(1rem, 3vw, 1.6rem); margin-bottom: .6rem; border-bottom: 3px double var(--ink); }
   .pplate img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
-  .pplate.photo img { width: 100%; height: 100%; object-fit: cover; }
-  .pplate.logo { padding: 1.4rem; }
-  .pplate.logo img { mix-blend-mode: multiply; }
-  .pplate.ink { background: var(--ink); padding: 1.8rem; }
-  .pplate.print { padding: 1.2rem; }
-  .pplate.plain { background: var(--ink); }
-  .pplate.plain span { font-family: var(--plate); font-size: clamp(2.2rem, 7vw, 3.4rem); line-height: 1; color: var(--paper-2); text-align: center; padding: 0 1rem; }
+  .pplate.logo { padding: clamp(.4rem, 2vw, 1.2rem); }
+  .pplate.photo img { width: 100%; height: 100%; object-fit: cover; border: 1px solid var(--ink); }
+  .pplate.word span { font-family: var(--plate); font-size: clamp(2.6rem, 8vw, 4.2rem); line-height: .95; text-align: center; color: var(--ink); }
+  @media (prefers-reduced-motion: reduce) { .pcard { transition: none; } }
   .pmeta { display: flex; gap: .8rem; align-items: baseline; margin-top: .5rem; }
   .pnum { font-family: var(--plate); font-size: 1.5rem; line-height: 1; color: var(--red); }
   .pcat { font-family: var(--type); font-size: .82rem; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin: 0; }
   .pcard strong { font-family: var(--display); font-weight: 800; font-size: clamp(1.6rem, 3.4vw, 2.3rem); line-height: 1.06; }
   .pcard:hover strong, .pcard:focus-visible strong { color: var(--red); }
-  .pcard:focus-visible { outline: 2px solid var(--red); outline-offset: 6px; }
   .pline { font-style: italic; font-size: 1.1rem; line-height: 1.45; color: var(--ink-2); margin: 0; }
   .psoon { justify-self: start; font-family: var(--type); font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; padding: .45rem .8rem .3rem; border: 1px dashed var(--ink); border-radius: 999px; margin: .2rem 0 0; width: max-content; }
   @media (max-width: 700px) { .pgrid { grid-template-columns: minmax(0, 1fr); } }
@@ -157,6 +156,7 @@ const data = await Promise.all(projects.map(async (project) => {
   .pclose { position: sticky; top: .7rem; float: right; margin: .7rem .7rem 0 0; z-index: 2; font-family: var(--type); font-size: .82rem; letter-spacing: .1em; text-transform: uppercase; min-height: 44px; padding: .15rem 1.1rem 0; background: var(--ink); color: var(--paper-2); border: 0; border-radius: 999px; cursor: pointer; }
   .psheet { padding: clamp(1.1rem, 4vw, 2.2rem); display: grid; gap: 1.4rem; clear: both; }
   .psheet .pplate { aspect-ratio: 16 / 10; }
+  .psheet .pplate.logo, .psheet .pplate.word { aspect-ratio: auto; max-height: 300px; height: min(300px, 44vw); }
   .ptext { display: grid; gap: .7rem; }
   .ptext h2 { font-family: var(--display); font-weight: 800; font-size: clamp(2.1rem, 6vw, 3.4rem); line-height: 1.02; margin: 0; }
   .ptext .pline { font-size: clamp(1.2rem, 2.2vw, 1.45rem); color: var(--ink); }
