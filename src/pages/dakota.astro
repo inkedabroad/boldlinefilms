@@ -103,10 +103,10 @@ const outside = (href: string) => href.startsWith('http');
       </div>
       <p class="hint">Swipe the discounts. Tap a code to copy it and open the shop.</p>
     </section>
-    <section class="family" aria-label="Sullen Family">
-      <Image class="badge" src={sullenBadge} alt="Sullen badge" width={240} loading="lazy" />
+    <a class="family" href="https://sullenclothing.com/" target="_blank" rel="noopener noreferrer" aria-label="Sullen Clothing. Opens in a new tab">
+      <Image class="badge" src={sullenBadge} alt="" width={240} loading="lazy" />
       <p>#SULLENFAMILY</p>
-    </section>
+    </a>
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
 </Base>
