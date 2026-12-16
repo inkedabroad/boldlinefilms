@@ -89,7 +89,10 @@ import { site } from '../../data/site';
     </fieldset>
 
     <p class="status" id="status" role="alert" hidden></p>
-    <button type="submit" class="button">Send my story</button>
+    <div class="send-row">
+      <button type="submit" class="button">Send my story</button>
+      <button type="button" class="plain" id="clear">Clear what I typed</button>
+    </div>
   </form>
 
   <section class="thanks" id="thanks" hidden tabindex="-1">
@@ -114,16 +117,24 @@ import { site } from '../../data/site';
   const DRAFT = 'tattoo-story-draft';
   const fail = (message: string) => { status.textContent = message; status.hidden = false; button.disabled = false; button.textContent = 'Send my story'; };
 
-  // Keep what someone has typed if the page reloads or the signal drops.
+  // Keep what someone has typed if the page reloads or the signal drops. The copy lives only in this
+  // browser tab, is thrown away after a day, and can be cleared with one tap.
+  const DAY = 86_400_000;
   try {
-    const draft = JSON.parse(sessionStorage.getItem(DRAFT) || '{}');
-    for (const [name, value] of Object.entries(draft)) {
-      const field = form.elements.namedItem(name);
-      if (field instanceof RadioNodeList) field.value = String(value);
-      else if (field instanceof HTMLInputElement && field.type === 'checkbox') field.checked = value === true;
-      else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = String(value);
-    }
+    const saved = JSON.parse(sessionStorage.getItem(DRAFT) || 'null');
+    if (saved && Date.now() - saved.at < DAY) {
+      for (const [name, value] of Object.entries(saved.fields as Record<string, unknown>)) {
+        const field = form.elements.namedItem(name);
+        if (field instanceof RadioNodeList) field.value = String(value);
+        else if (field instanceof HTMLInputElement && field.type === 'checkbox') field.checked = value === true;
+        else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = String(value);
+      }
+    } else sessionStorage.removeItem(DRAFT);
   } catch { /* a fresh form is fine */ }
+  document.getElementById('clear')!.addEventListener('click', () => {
+    form.reset(); status.hidden = true;
+    try { sessionStorage.removeItem(DRAFT); } catch { /* nothing to clear */ }
+  });
 
   function read() {
     const data = new FormData(form);
@@ -133,7 +144,7 @@ import { site } from '../../data/site';
     body.consent = (form.elements.namedItem('consent') as HTMLInputElement).checked;
     return body;
   }
-  form.addEventListener('input', () => { try { sessionStorage.setItem(DRAFT, JSON.stringify(read())); } catch { /* storage is a convenience */ } });
+  form.addEventListener('input', () => { try { sessionStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), fields: read() })); } catch { /* storage is a convenience */ } });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -196,7 +207,9 @@ import { site } from '../../data/site';
   .tick input { width: 24px; height: 24px; margin: .1rem 0 0; accent-color: var(--red); }
   .status { margin: 0; padding: .8rem 1rem; border: 1px solid var(--red); border-radius: 10px; color: var(--red); font-family: var(--type); font-size: .92rem; }
   .trap { position: absolute; left: -9999px; }
-  .apply .button { justify-self: start; min-height: 52px; cursor: pointer; }
+  .send-row { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.4rem; }
+  .apply .button { min-height: 52px; cursor: pointer; }
+  .plain { background: none; border: 0; padding: 0; min-height: 44px; font-family: var(--type); font-size: .88rem; color: var(--ink-2); text-decoration: underline; cursor: pointer; }
   .thanks { text-align: center; outline: none; }
   .thanks h2 { margin: 1rem 0; }
   .thanks p { font-size: 1.2rem; line-height: 1.55; max-width: 34rem; margin: 1.2rem auto 0; }
@@ -206,6 +219,6 @@ import { site } from '../../data/site';
   @media (max-width: 600px) {
     .pair, .cities { grid-template-columns: minmax(0, 1fr); }
     .city + .city { border-left: 0; border-top: 1px solid var(--ink); }
-    .apply .button { justify-self: stretch; }
+    .apply .button { flex: 1 1 100%; justify-content: center; }
   }
 </style>

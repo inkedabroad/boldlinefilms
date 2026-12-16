@@ -71,6 +71,13 @@
   to = "/kit/"
   status = 301
 
+# Private photograph links stay out of search and are never passed on to other sites
+[[headers]]
+  for = "/tattoo-stories/photos/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Referrer-Policy = "no-referrer"
+
 # The casting inbox stays out of search
 [[headers]]
   for = "/tattoo-stories/inbox/*"

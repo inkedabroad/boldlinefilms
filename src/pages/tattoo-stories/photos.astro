@@ -1,0 +1,108 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { site } from '../../data/site';
+---
+<Base title="Tattoo Photographs">
+  <meta slot="head" name="robots" content="noindex, nofollow" />
+  <meta slot="head" name="referrer" content="no-referrer" />
+  <PageHead title="Tattoo Photographs" />
+  <div class="box" id="box" data-email={site.email}>
+    <p class="lead" id="lead">Checking your link</p>
+    <form id="send" hidden novalidate>
+      <label class="pick">Choose one to five photographs of your tattoo<input id="files" type="file" accept="image/*" multiple /></label>
+      <ul id="thumbs" class="thumbs"></ul>
+      <label class="field">Anything I should know about these photographs? <em>optional</em><textarea id="note" rows="3" maxlength="2000"></textarea></label>
+      <p class="status" id="status" role="alert" hidden></p>
+      <button type="submit" class="button">Send photographs</button>
+    </form>
+  </div>
+</Base>
+
+<script>
+  const MAX_EDGE = 2000;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const k = new URLSearchParams(location.search).get('k') || '';
+  const api = (init: RequestInit = {}) => fetch(`/api/stories/upload?k=${encodeURIComponent(k)}`, init);
+  const say = (text: string) => { const el = $('status'); el.textContent = text; el.hidden = !text; };
+  let room = 5;
+  let picked: File[] = [];
+
+  /** Redrawing the photo keeps the picture and drops everything else in the file, including where it was taken. */
+  async function toJpeg(file: File) {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+    const w = Math.round(bitmap.width * scale), h = Math.round(bitmap.height * scale);
+    const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, w, h); bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
+    if (!blob) throw new Error('unreadable');
+    return { blob, w, h };
+  }
+  function drawThumbs() {
+    $('thumbs').replaceChildren(...picked.map((file, i) => {
+      const li = document.createElement('li');
+      const img = document.createElement('img'); img.src = URL.createObjectURL(file); img.alt = '';
+      const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove';
+      remove.addEventListener('click', () => { picked.splice(i, 1); drawThumbs(); });
+      li.append(img, remove); return li;
+    }));
+  }
+
+  api().then(async (res) => {
+    const info = await res.json().catch(() => ({}));
+    if (!res.ok) { $('lead').textContent = info.error || 'This link has expired.'; return; }
+    room = info.max - info.sent;
+    if (room <= 0) { $('lead').textContent = `Thank you, ${info.first}. Your photographs have arrived.`; return; }
+    $('lead').textContent = info.sent ? `Hi ${info.first}. You can add ${room} more.` : `Hi ${info.first}. Thank you for sharing your story.`;
+    $('send').hidden = false;
+  }).catch(() => { $('lead').textContent = 'The page did not load. Check your signal and refresh.'; });
+
+  $<HTMLInputElement>('files').addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement;
+    picked = [...picked, ...(input.files ? [...input.files] : [])].slice(0, room);
+    input.value = ''; drawThumbs(); say('');
+  });
+  $('send').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (picked.length === 0) return say('Choose at least one photograph.');
+    const button = $('send').querySelector('button[type=submit]') as HTMLButtonElement;
+    button.disabled = true;
+    try {
+      // One at a time, so a weak signal loses at most one photo and a retry picks up where it stopped.
+      while (picked.length) {
+        say(`Sending. ${picked.length} to go`);
+        const { blob, w, h } = await toJpeg(picked[0]);
+        const res = await api({ method: 'POST', body: blob, headers: { 'content-type': 'image/jpeg', 'x-photo-width': String(w), 'x-photo-height': String(h) } });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'failed');
+        picked.shift(); drawThumbs();
+      }
+      const note = $<HTMLTextAreaElement>('note').value.trim();
+      if (note) await api({ method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ note }) });
+      $('send').hidden = true;
+      $('lead').textContent = 'Thank you. Your photographs have arrived.';
+    } catch (error) {
+      button.disabled = false;
+      const reason = error instanceof Error && error.message !== 'failed' && error.message !== 'unreadable' ? error.message : '';
+      say(reason || `A photograph did not send. The ones still shown are waiting. Try again, or email ${$('box').dataset.email}.`);
+    }
+  });
+</script>
+
+<style>
+  .box { max-width: 640px; margin: 0 auto; padding: clamp(1.3rem, 4vw, 2.4rem); background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; display: grid; gap: 1.4rem; }
+  .lead { margin: 0; font-size: 1.3rem; line-height: 1.45; text-align: center; }
+  form { display: grid; gap: 1.2rem; }
+  form[hidden] { display: none; }
+  .pick, .field { display: grid; gap: .6rem; font-family: var(--type); font-size: .92rem; line-height: 1.4; }
+  .field em { font-style: normal; color: var(--ink-2); font-size: .8rem; }
+  .pick input { font: inherit; min-height: 48px; width: 100%; min-width: 0; max-width: 100%; }
+  .pick, .field, form { min-width: 0; }
+  textarea { width: 100%; font: 400 1.08rem/1.4 var(--body); color: var(--ink); background: #fffdf6; border: 1px solid var(--ink); border-radius: 10px; padding: .75rem .9rem; resize: vertical; }
+  .thumbs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: .8rem; }
+  .thumbs :global(li) { display: grid; gap: .3rem; }
+  .thumbs :global(img) { width: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--ink); }
+  .thumbs :global(button) { min-height: 44px; background: none; border: 0; font-family: var(--type); font-size: .86rem; text-decoration: underline; color: var(--ink); cursor: pointer; }
+  .status { margin: 0; padding: .8rem 1rem; border: 1px solid var(--red); border-radius: 10px; color: var(--red); font-family: var(--type); font-size: .92rem; }
+  .button { min-height: 52px; cursor: pointer; }
+</style>

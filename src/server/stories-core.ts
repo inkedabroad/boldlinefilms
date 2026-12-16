@@ -9,7 +9,16 @@ export interface Applicant {
   occupation: string; language: string; city: string; country: string;
   about: string; tattoo: string; story: string; when: string; artist: string; where: string; extra: string;
   meet: string; meetCity: string; availability: string; travel: string;
+  /** Tattoo photographs sent through the private upload link. */
+  photos: Photo[]; photoNote: string;
+  /** The private upload link's secret and the moment it stops working. Never sent to the public. */
+  uploadToken: string; uploadExpires: number;
+  /** Filming details, set by Dakota once the person agrees. */
+  schedule: { date: string; time: string; place: string; confirmed: boolean };
+  /** What may be shown publicly later. Nothing here is public until `approved` is true and a public page exists. */
+  published: { approved: boolean; name: string; city: string; country: string; date: string; thumb: string; instagram: string; tiktok: string; facebook: string; youtube: string };
 }
+export interface Photo { id: string; w: number; h: number; }
 export interface StoriesStore {
   get(id: string): Promise<Applicant | null>;
   put(applicant: Applicant): Promise<void>;
@@ -17,12 +26,31 @@ export interface StoriesStore {
   list(): Promise<Applicant[]>;
   /** Adds one to a named counter and returns the new total. Used to slow down spam. */
   hit(key: string): Promise<number>;
+  getPhoto(id: string): Promise<ArrayBuffer | null>;
+  setPhoto(id: string, bytes: ArrayBuffer): Promise<void>;
+  deletePhoto(id: string): Promise<void>;
 }
 
 export const STATUSES = ['new', 'review', 'photos-requested', 'photos-received', 'shortlisted', 'accepted', 'scheduled', 'filmed', 'published', 'hold', 'declined', 'withdrawn'];
 const PER_PERSON_PER_DAY = 5;
 const EVERYONE_PER_DAY = 400;
 const MAX_BODY = 60_000;
+const MAX_PHOTOS = 5;
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const LINK_DAYS = 14;
+const isJpeg = (bytes: Uint8Array) => bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^\d{2}:\d{2}$/;
+const link = (value: unknown) => { const text = clean(value, 300); return /^https:\/\/[^\s]+$/.test(text) ? text : ''; };
+const blankSchedule = () => ({ date: '', time: '', place: '', confirmed: false });
+const blankPublished = () => ({ approved: false, name: '', city: '', country: '', date: '', thumb: '', instagram: '', tiktok: '', facebook: '', youtube: '' });
+/** Records saved before photographs and scheduling existed get the new fields filled in. */
+export const complete = (a: Applicant): Applicant => ({
+  ...a, photos: a.photos ?? [], photoNote: a.photoNote ?? '', uploadToken: a.uploadToken ?? '', uploadExpires: a.uploadExpires ?? 0,
+  schedule: { ...blankSchedule(), ...(a.schedule ?? {}) }, published: { ...blankPublished(), ...(a.published ?? {}) },
+});
+/** The inbox never needs the upload secret itself, only whether a link is live. */
+const forInbox = (a: Applicant) => { const { uploadToken, ...rest } = complete(a); return { ...rest, uploadOpen: Boolean(uploadToken) && rest.uploadExpires > Date.now() }; };
 const ID = /^[a-z0-9]{8,40}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -55,6 +83,7 @@ export function readApplication(body: Record<string, unknown>): { applicant?: Ap
     about: clean(body.about, 4000), tattoo: clean(body.tattoo, 600), story: clean(body.story, 8000),
     when: clean(body.when, 120), artist: clean(body.artist, 160), where: clean(body.where, 160), extra: clean(body.extra, 3000),
     meet: yesNo(body.meet), meetCity: clean(body.meetCity, 120), availability: clean(body.availability, 600), travel: yesNo(body.travel),
+    photos: [], photoNote: '', uploadToken: '', uploadExpires: 0, schedule: blankSchedule(), published: blankPublished(),
   };
   if (!applicant.first || !applicant.last) return { error: 'Please add your first and last name.' };
   if (!EMAIL.test(applicant.email)) return { error: 'Please add a valid email address.' };
@@ -87,19 +116,68 @@ export async function handleStories(req: Request, store: StoriesStore, password:
     return json({ ok: true });
   }
 
+  // The private upload link. The secret in the link is the only way in, and it stops working after two weeks.
+  if (path === '/api/stories/upload') {
+    const [id = '', token = ''] = (new URL(req.url).searchParams.get('k') || '').split('.');
+    const found = ID.test(id) ? await store.get(id) : null;
+    const applicant = found ? complete(found) : null;
+    if (!applicant || !applicant.uploadToken || !safeEqual(token, applicant.uploadToken) || applicant.uploadExpires < Date.now())
+      return json({ error: 'This link has expired. Reply to the email you received and a fresh one will be sent.' }, 403);
+    if (method === 'GET') return json({ first: applicant.first, sent: applicant.photos.length, max: MAX_PHOTOS });
+    if (method === 'PUT') {
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      applicant.photoNote = clean(body.note, 2000); applicant.updated = Date.now();
+      await store.put(applicant);
+      return json({ ok: true });
+    }
+    if (method === 'POST') {
+      if (applicant.photos.length >= MAX_PHOTOS) return json({ error: `You have already sent ${MAX_PHOTOS} photographs.` }, 409);
+      const bytes = await req.arrayBuffer();
+      if (bytes.byteLength === 0 || bytes.byteLength > MAX_PHOTO_BYTES) return json({ error: 'That photograph is empty or larger than 5 MB.' }, 413);
+      if (!isJpeg(new Uint8Array(bytes))) return json({ error: 'That file could not be read as a photograph.' }, 415);
+      const photo: Photo = { id: newId(), w: Math.min(Number(req.headers.get('x-photo-width')) || 0, 10000), h: Math.min(Number(req.headers.get('x-photo-height')) || 0, 10000) };
+      await store.setPhoto(photo.id, bytes);
+      applicant.photos.push(photo);
+      if (applicant.status === 'photos-requested') applicant.status = 'photos-received';
+      applicant.updated = Date.now();
+      await store.put(applicant);
+      return json({ ok: true, sent: applicant.photos.length, max: MAX_PHOTOS });
+    }
+    return json({ error: 'Not found' }, 404);
+  }
+
   // Everything below is Dakota's private inbox.
   if (!password) return json({ error: 'The inbox is switched off until HQ_PASSWORD is set in Netlify.' }, 503);
   if (!safeEqual(req.headers.get('x-journey-key') || '', password)) return json({ error: 'Wrong password' }, 401);
 
   if (method === 'POST' && path === '/api/stories/login') return json({ ok: true });
   if (method === 'GET' && path === '/api/stories') {
-    const applicants = (await store.list()).sort((a, b) => b.created - a.created);
+    const applicants = (await store.list()).sort((a, b) => b.created - a.created).map(forInbox);
     return json({ applicants });
+  }
+  const photoMatch = path.match(/^\/api\/stories\/photo\/([a-z0-9]+)$/);
+  if (method === 'GET' && photoMatch) {
+    const bytes = ID.test(photoMatch[1]) ? await store.getPhoto(photoMatch[1]) : null;
+    if (!bytes) return new Response('Not found', { status: 404 });
+    return new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, no-store' } });
+  }
+  const ask = path.match(/^\/api\/stories\/([a-z0-9]+)\/request-photos$/);
+  if (method === 'POST' && ask && ID.test(ask[1])) {
+    const found = await store.get(ask[1]);
+    if (!found) return json({ error: 'That application no longer exists.' }, 404);
+    const applicant = complete(found);
+    applicant.uploadToken = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
+    applicant.uploadExpires = Date.now() + LINK_DAYS * 86_400_000;
+    if (['new', 'review'].includes(applicant.status)) applicant.status = 'photos-requested';
+    applicant.updated = Date.now();
+    await store.put(applicant);
+    return json({ applicant: forInbox(applicant), link: `/tattoo-stories/photos/?k=${applicant.id}.${applicant.uploadToken}`, days: LINK_DAYS });
   }
   const one = path.match(/^\/api\/stories\/([a-z0-9]+)$/);
   if (one && ID.test(one[1])) {
-    const applicant = await store.get(one[1]);
-    if (!applicant) return json({ error: 'That application no longer exists.' }, 404);
+    const found = await store.get(one[1]);
+    if (!found) return json({ error: 'That application no longer exists.' }, 404);
+    const applicant = complete(found);
     if (method === 'PUT') {
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
       if (typeof body.status === 'string') {
@@ -108,11 +186,39 @@ export async function handleStories(req: Request, store: StoriesStore, password:
       }
       if (typeof body.favorite === 'boolean') applicant.favorite = body.favorite;
       if (typeof body.notes === 'string') applicant.notes = clean(body.notes, 6000);
+      if (body.schedule && typeof body.schedule === 'object') {
+        const next = body.schedule as Record<string, unknown>;
+        const date = clean(next.date, 10), time = clean(next.time, 5);
+        if ((date && !DATE.test(date)) || (time && !TIME.test(time))) return json({ error: 'The date or time could not be read.' }, 422);
+        applicant.schedule = { date, time, place: clean(next.place, 300), confirmed: next.confirmed === true };
+      }
+      if (body.published && typeof body.published === 'object') {
+        const next = body.published as Record<string, unknown>;
+        const date = clean(next.date, 10), thumb = clean(next.thumb, 40);
+        if (date && !DATE.test(date)) return json({ error: 'The publication date could not be read.' }, 422);
+        applicant.published = {
+          approved: next.approved === true, name: clean(next.name, 80), city: clean(next.city, 120), country: clean(next.country, 80), date,
+          thumb: applicant.photos.some((photo) => photo.id === thumb) ? thumb : '',
+          instagram: link(next.instagram), tiktok: link(next.tiktok), facebook: link(next.facebook), youtube: link(next.youtube),
+        };
+      }
+      if (body.closeUpload === true) { applicant.uploadToken = ''; applicant.uploadExpires = 0; }
+      const drop = typeof body.removePhoto === 'string' ? applicant.photos.find((photo) => photo.id === body.removePhoto) : undefined;
+      if (drop) {
+        applicant.photos = applicant.photos.filter((photo) => photo.id !== drop.id);
+        if (applicant.published.thumb === drop.id) applicant.published.thumb = '';
+        await store.deletePhoto(drop.id);
+      }
       applicant.updated = Date.now();
       await store.put(applicant);
-      return json({ applicant });
+      return json({ applicant: forInbox(applicant) });
     }
-    if (method === 'DELETE') { await store.remove(applicant.id); return json({ ok: true }); }
+    if (method === 'DELETE') {
+      // Deleting a person removes their photographs too.
+      await Promise.all(applicant.photos.map((photo) => store.deletePhoto(photo.id)));
+      await store.remove(applicant.id);
+      return json({ ok: true });
+    }
   }
   return json({ error: 'Not found' }, 404);
 }

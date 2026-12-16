@@ -14,6 +14,9 @@ function blobStore(): StoriesStore {
       const all = await Promise.all(blobs.map((blob) => store.get(blob.key, { type: 'json' }) as Promise<Applicant | null>));
       return all.filter((applicant): applicant is Applicant => Boolean(applicant));
     },
+    getPhoto: async (id) => (await store.get(`photo/${id}`, { type: 'arrayBuffer' })) ?? null,
+    setPhoto: async (id, bytes) => { await store.set(`photo/${id}`, bytes); },
+    deletePhoto: async (id) => { await store.delete(`photo/${id}`); },
     hit: async (key) => {
       const count = Number((await store.get(key, { type: 'text' })) ?? 0) + 1;
       await store.set(key, String(count));

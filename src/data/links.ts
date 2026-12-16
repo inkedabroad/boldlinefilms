@@ -24,3 +24,9 @@ export const shelf = [
   { film: 'mondial-du-tatouage', title: 'Mondial du Tatouage, The Last Show' },
   { film: 'amanda-graves', title: 'The Girl Behind the Glitter' },
 ] as const;
+
+/**
+ * Sign up card for the tattoo story series. It stays off the link page until Dakota says to switch it on:
+ * change `active` to true.
+ */
+export const tattooStories = { active: false, title: 'TATTOO STORIES', line: 'Every tattoo has a story.', button: 'Share your tattoo story', href: '/tattoo-stories/' } as const;

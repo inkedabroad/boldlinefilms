@@ -15,6 +15,24 @@ import { series, statuses } from '../../data/stories';
 
   <div id="inbox" hidden data-statuses={JSON.stringify(statuses)} data-city={series.city.name} data-target={series.city.target}>
     <dl class="counts" id="counts"></dl>
+    <div class="views" role="tablist" aria-label="Views">
+      <button type="button" role="tab" data-view="people" aria-selected="true">Applicants</button>
+      <button type="button" role="tab" data-view="places" aria-selected="false">Waiting list</button>
+      <button type="button" role="tab" data-view="days" aria-selected="false">Filming schedule</button>
+    </div>
+
+    <section id="v-places" hidden>
+      <label class="field">Search cities and countries<input id="p-search" autocomplete="off" /></label>
+      <p class="status" id="places-status" role="status" hidden></p>
+      <div id="places"></div>
+    </section>
+
+    <section id="v-days" hidden>
+      <p class="status" id="days-status" role="status" hidden></p>
+      <div id="days"></div>
+    </section>
+
+    <section id="v-people">
     <div class="filters">
       <label class="field">Status<select id="f-status"><option value="">All</option>{statuses.map(([value, label]) => <option value={value}>{label}</option>)}</select></label>
       <label class="field">City or country<input id="f-place" autocomplete="off" /></label>
@@ -23,6 +41,7 @@ import { series, statuses } from '../../data/stories';
     </div>
     <p class="status" id="inbox-status" role="status" hidden></p>
     <ul id="cards" class="cards"></ul>
+    </section>
   </div>
 
   <dialog id="sheet" class="sheet" aria-labelledby="sheet-name">
@@ -38,6 +57,53 @@ import { series, statuses } from '../../data/stories';
     <dl id="sheet-body" class="record"></dl>
     <label class="field">Private notes<textarea id="s-notes" rows="4" maxlength="6000"></textarea></label>
     <button type="button" class="button" id="s-save">Save notes</button>
+
+    <details class="invite" id="d-photos">
+      <summary>Tattoo photographs</summary>
+      <ul id="s-photos" class="photos"></ul>
+      <p class="note" id="s-photo-note"></p>
+      <button type="button" class="button" id="ph-ask">Request photographs</button>
+      <div id="ph-link" hidden>
+        <p class="note" id="ph-note"></p>
+        <textarea id="ph-text" rows="7"></textarea>
+        <div class="row">
+          <button type="button" class="button" id="ph-copy">Copy message</button>
+          <a class="button ghost" id="ph-mail" href="#">Open in Mail</a>
+        </div>
+      </div>
+      <button type="button" class="plain" id="ph-close" hidden>Close the upload link</button>
+    </details>
+
+    <details class="invite" id="d-film">
+      <summary>Filming</summary>
+      <div class="row">
+        <label class="field">Date<input type="date" id="f-date" /></label>
+        <label class="field">Time<input type="time" id="f-time" /></label>
+      </div>
+      <label class="field">Meeting location<input id="f-where" autocomplete="off" maxlength="300" /></label>
+      <label class="tick"><input type="checkbox" id="f-confirmed" /> <span>They confirmed this time</span></label>
+      <p class="note" id="f-clash"></p>
+      <button type="button" class="button" id="f-save">Save filming details</button>
+    </details>
+
+    <details class="invite" id="d-pub">
+      <summary>Published story</summary>
+      <div class="row">
+        <label class="field">Public name<input id="u-name" maxlength="80" /></label>
+        <label class="field">Publication date<input type="date" id="u-date" /></label>
+      </div>
+      <div class="row">
+        <label class="field">Interview city<input id="u-city" maxlength="120" /></label>
+        <label class="field">Country<input id="u-country" maxlength="80" /></label>
+      </div>
+      <label class="field">Thumbnail<select id="u-thumb"></select></label>
+      <label class="field">Instagram link<input id="u-instagram" inputmode="url" placeholder="https://" /></label>
+      <label class="field">TikTok link<input id="u-tiktok" inputmode="url" placeholder="https://" /></label>
+      <label class="field">Facebook link<input id="u-facebook" inputmode="url" placeholder="https://" /></label>
+      <label class="field">YouTube link<input id="u-youtube" inputmode="url" placeholder="https://" /></label>
+      <label class="tick"><input type="checkbox" id="u-approved" /> <span>They approved this for publication</span></label>
+      <button type="button" class="button" id="u-save">Save published details</button>
+    </details>
 
     <details class="invite">
       <summary>Invitation message</summary>
@@ -64,6 +130,9 @@ import { series, statuses } from '../../data/stories';
     first: string; last: string; publicName: string; email: string; instagram: string; phone: string; occupation: string; language: string;
     city: string; country: string; about: string; tattoo: string; story: string; when: string; artist: string; where: string; extra: string;
     meet: string; meetCity: string; availability: string; travel: string;
+    photos: { id: string; w: number; h: number }[]; photoNote: string; uploadOpen: boolean; uploadExpires: number;
+    schedule: { date: string; time: string; place: string; confirmed: boolean };
+    published: { approved: boolean; name: string; city: string; country: string; date: string; thumb: string; instagram: string; tiktok: string; facebook: string; youtube: string };
   }
   const KEY = 'journey-key';
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -79,6 +148,86 @@ import { series, statuses } from '../../data/stories';
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text) node.textContent = text; return node; };
   const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   const preview = (story: string) => (story.length > 150 ? `${story.slice(0, 150).trimEnd()}…` : story);
+
+  // Photographs are private, so each one is fetched with the password and shown from memory.
+  const photoUrls = new Map<string, string>();
+  async function photoUrl(id: string) {
+    if (!photoUrls.has(id)) {
+      const res = await api(`/photo/${id}`);
+      if (!res.ok) return '';
+      photoUrls.set(id, URL.createObjectURL(await res.blob()));
+    }
+    return photoUrls.get(id)!;
+  }
+  function thumb(id: string, cls = 'ph') {
+    const img = el('img', cls); img.alt = 'Tattoo photograph'; img.loading = 'lazy';
+    void photoUrl(id).then((url) => { if (url) img.src = url; });
+    return img;
+  }
+  const placeKey = (p: Applicant) => `${p.country.trim().toLowerCase()}|${p.city.trim().toLowerCase()}`;
+  const longDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const clock = (time: string) => (time ? new Date(`2000-01-01T${time}:00`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Time to be set');
+
+  function setView(view: string) {
+    document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.view === view)));
+    $('v-people').hidden = view !== 'people'; $('v-places').hidden = view !== 'places'; $('v-days').hidden = view !== 'days';
+  }
+
+  /** Everyone waiting, grouped by country and city, counted from the real records. */
+  function drawPlaces() {
+    const search = $<HTMLInputElement>('p-search').value.trim().toLowerCase();
+    const waiting = people.filter((p) => !['declined', 'withdrawn'].includes(p.status));
+    const cities = new Map<string, { city: string; country: string; list: Applicant[] }>();
+    for (const person of waiting) {
+      const key = placeKey(person);
+      if (!cities.has(key)) cities.set(key, { city: person.city.trim(), country: person.country.trim(), list: [] });
+      cities.get(key)!.list.push(person);
+    }
+    const shown = [...cities.values()].filter((c) => !search || `${c.city} ${c.country}`.toLowerCase().includes(search));
+    const countries = new Map<string, typeof shown>();
+    for (const city of shown) { const name = city.country; if (!countries.has(name.toLowerCase())) countries.set(name.toLowerCase(), []); countries.get(name.toLowerCase())!.push(city); }
+    say('places-status', waiting.length === 0 ? 'Cities will appear here as people apply.' : shown.length === 0 ? 'No city matches that search.' : '');
+    const total = (list: typeof shown) => list.reduce((sum, c) => sum + c.list.length, 0);
+    $('places').replaceChildren(...[...countries.values()].sort((a, b) => total(b) - total(a)).map((list) => {
+      const block = el('section', 'country');
+      const head = el('h3'); head.append(el('span', undefined, list[0].country), el('span', 'n', String(total(list))));
+      const rows = el('ul', 'cities');
+      list.sort((a, b) => b.list.length - a.list.length).forEach((city) => {
+        const count = (...wanted: string[]) => city.list.filter((p) => wanted.includes(p.status)).length;
+        const row = el('button', 'cityrow'); row.type = 'button';
+        const parts = [`${count('new')} new`, `${count('shortlisted')} shortlisted`, `${count('accepted', 'scheduled')} accepted`].filter((part) => !part.startsWith('0 '));
+        row.append(el('strong', undefined, city.city), el('span', 'n', String(city.list.length)), el('span', 'sub', parts.join(' · ')));
+        row.addEventListener('click', () => { $<HTMLSelectElement>('f-status').value = ''; $<HTMLInputElement>('f-place').value = city.city; $<HTMLInputElement>('f-fav').checked = false; setView('people'); draw(); });
+        const li = el('li'); li.append(row); rows.append(li);
+      });
+      block.append(head, rows); return block;
+    }));
+  }
+
+  /** Each filming day with everyone being met, in time order. */
+  function drawDays() {
+    const booked = people.filter((p) => p.schedule.date).sort((a, b) => `${a.schedule.date} ${a.schedule.time || '99'}`.localeCompare(`${b.schedule.date} ${b.schedule.time || '99'}`));
+    say('days-status', booked.length === 0 ? 'People appear here once you give them a filming date.' : '');
+    const byDay = new Map<string, Applicant[]>();
+    booked.forEach((p) => { if (!byDay.has(p.schedule.date)) byDay.set(p.schedule.date, []); byDay.get(p.schedule.date)!.push(p); });
+    $('days').replaceChildren(...[...byDay.entries()].map(([date, list]) => {
+      const block = el('section', 'day');
+      const head = el('h3'); head.append(el('span', undefined, longDay(date)), el('span', 'n', String(list.length)));
+      block.append(head);
+      list.forEach((person) => {
+        const card = el('button', 'slot'); card.type = 'button';
+        const top = el('span', 'top');
+        top.append(el('strong', undefined, `${clock(person.schedule.time)} · ${person.first} ${person.last}`), el('span', `tag ${person.schedule.confirmed ? 'accepted' : ''}`, person.schedule.confirmed ? 'Confirmed' : 'Awaiting reply'));
+        card.append(top);
+        if (person.schedule.place) card.append(el('span', 'where', person.schedule.place));
+        card.append(el('span', 'where', [person.email, person.phone, person.instagram ? `@${person.instagram}` : ''].filter(Boolean).join(' · ')), el('span', 'story', preview(person.story)));
+        if (person.photos.length) { const strip = el('span', 'strip'); person.photos.forEach((photo) => strip.append(thumb(photo.id))); card.append(strip); }
+        card.addEventListener('click', () => show(person));
+        block.append(card);
+      });
+      return block;
+    }));
+  }
 
   async function unlock(candidate: string) {
     key = candidate;
@@ -110,7 +259,7 @@ import { series, statuses } from '../../data/stories';
     return people.filter((p) => (!status || p.status === status) && (!fav || p.favorite) && (!place || `${p.city} ${p.country} ${p.meetCity}`.toLowerCase().includes(place)));
   }
   function draw() {
-    drawCounts();
+    drawCounts(); drawPlaces(); drawDays();
     const list = visible();
     say('inbox-status', people.length === 0 ? 'Applications will appear here as they arrive.' : list.length === 0 ? 'Nobody matches these filters.' : '');
     $('cards').replaceChildren(...list.map((person) => {
@@ -118,7 +267,7 @@ import { series, statuses } from '../../data/stories';
       const card = el('button', 'card'); card.type = 'button';
       const top = el('span', 'top');
       top.append(el('strong', undefined, `${person.favorite ? '★ ' : ''}${person.first} ${person.last}`), el('span', `tag ${person.status}`, label(person.status)));
-      card.append(top, el('span', 'where', `${person.city}, ${person.country} · ${day(person.created)}`), el('span', 'story', preview(person.story)));
+      card.append(top, el('span', 'where', `${person.city}, ${person.country} · ${day(person.created)}${person.photos.length ? ` · ${person.photos.length} photo${person.photos.length === 1 ? '' : 's'}` : ''}`), el('span', 'story', preview(person.story)));
       card.addEventListener('click', () => show(person));
       li.append(card); return li;
     }));
@@ -150,8 +299,48 @@ import { series, statuses } from '../../data/stories';
     ];
     $('sheet-body').replaceChildren(...rows.filter(([, value]) => value).flatMap(([name, value]) => [el('dt', undefined, name), el('dd', undefined, value)]));
     ['i-date', 'i-time', 'i-place'].forEach((id) => { $<HTMLInputElement>(id).value = ''; });
-    drawInvitation(); resetDelete(); say('sheet-status', '');
-    $<HTMLDialogElement>('sheet').showModal();
+    $('ph-link').hidden = true;
+    document.querySelectorAll<HTMLDetailsElement>('#sheet details').forEach((section) => { section.open = false; });
+    fillExtras(); drawInvitation(); resetDelete(); say('sheet-status', '');
+    const sheet = $<HTMLDialogElement>('sheet');
+    if (!sheet.open) sheet.showModal();
+  }
+  /** Photographs, filming details and published details for the person on screen. */
+  function fillExtras() {
+    if (!open) return;
+    const person = open;
+    $<HTMLSelectElement>('s-status').value = person.status; $<HTMLInputElement>('s-fav').checked = person.favorite;
+    $('s-photos').replaceChildren(...person.photos.map((photo) => {
+      const li = el('li');
+      const view = el('a'); view.target = '_blank'; view.rel = 'noopener'; view.append(thumb(photo.id, 'big'));
+      void photoUrl(photo.id).then((url) => { if (url) view.href = url; });
+      const remove = el('button', 'plain', 'Remove'); remove.type = 'button';
+      remove.addEventListener('click', () => void save({ removePhoto: photo.id } as any, 'Photograph removed.'));
+      li.append(view, remove); return li;
+    }));
+    $('s-photo-note').textContent = person.photoNote ? `Their note: ${person.photoNote}` : person.photos.length ? '' : 'No photographs yet.';
+    $('ph-ask').textContent = person.uploadOpen ? 'Make a fresh upload link' : 'Request photographs';
+    $('ph-close').hidden = !person.uploadOpen;
+    $('ph-note').textContent = '';
+    $<HTMLInputElement>('f-date').value = person.schedule.date; $<HTMLInputElement>('f-time').value = person.schedule.time;
+    $<HTMLInputElement>('f-where').value = person.schedule.place; $<HTMLInputElement>('f-confirmed').checked = person.schedule.confirmed;
+    drawClash();
+    const pub = person.published;
+    $<HTMLInputElement>('u-name').value = pub.name || person.publicName; $<HTMLInputElement>('u-date').value = pub.date;
+    $<HTMLInputElement>('u-city').value = pub.city; $<HTMLInputElement>('u-country').value = pub.country;
+    (['instagram', 'tiktok', 'facebook', 'youtube'] as const).forEach((site) => { $<HTMLInputElement>(`u-${site}`).value = pub[site]; });
+    $<HTMLInputElement>('u-approved').checked = pub.approved;
+    const pick = $<HTMLSelectElement>('u-thumb');
+    pick.replaceChildren(new Option(person.photos.length ? 'Choose a photograph' : 'Arrives with their photographs', ''), ...person.photos.map((photo, i) => new Option(`Photograph ${i + 1}`, photo.id)));
+    pick.value = pub.thumb;
+  }
+  /** Two people at the same time on the same day is flagged before saving. */
+  function drawClash() {
+    if (!open) return;
+    const date = $<HTMLInputElement>('f-date').value, time = $<HTMLInputElement>('f-time').value;
+    const clash = date && time ? people.find((p) => p.id !== open!.id && p.schedule.date === date && p.schedule.time === time) : undefined;
+    $('f-clash').textContent = clash ? `${clash.first} ${clash.last} is already booked for this time.` : '';
+    return Boolean(clash);
   }
   async function save(patch: Partial<Applicant>, done: string) {
     if (!open) return;
@@ -159,7 +348,7 @@ import { series, statuses } from '../../data/stories';
     if (!res.ok) return say('sheet-status', (await res.json().catch(() => ({}))).error || 'That change did not save.', true);
     const fresh: Applicant = (await res.json()).applicant;
     people = people.map((p) => (p.id === fresh.id ? fresh : p)); open = fresh;
-    say('sheet-status', done); draw();
+    fillExtras(); say('sheet-status', done); draw();
   }
   // Deleting takes two taps, so a slip of the thumb changes nothing.
   let armed = false;
@@ -185,6 +374,39 @@ import { series, statuses } from '../../data/stories';
     $<HTMLDialogElement>('sheet').close(); draw();
   });
   $('close').addEventListener('click', () => $<HTMLDialogElement>('sheet').close());
+  document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((tab) => tab.addEventListener('click', () => setView(tab.dataset.view!)));
+  $('p-search').addEventListener('input', drawPlaces);
+
+  const photoMail = () => { if (open) $<HTMLAnchorElement>('ph-mail').href = `mailto:${open.email}?subject=${encodeURIComponent('Photographs of your tattoo')}&body=${encodeURIComponent($<HTMLTextAreaElement>('ph-text').value)}`; };
+  $('ph-ask').addEventListener('click', async () => {
+    if (!open) return;
+    const res = await api(`/${open.id}/request-photos`, { method: 'POST' });
+    if (!res.ok) return say('sheet-status', 'The upload link did not create. Try again.', true);
+    const result = await res.json();
+    const fresh: Applicant = result.applicant;
+    people = people.map((p) => (p.id === fresh.id ? fresh : p)); open = fresh;
+    fillExtras(); draw();
+    $<HTMLTextAreaElement>('ph-text').value = `Hi ${fresh.first},\n\nThank you for sharing your tattoo story. I’d love to see the tattoo. Could you send me a few photographs through this private link?\n\n${location.origin}${result.link}\n\nThe link works for ${result.days} days.\n\nDakota`;
+    $('ph-note').textContent = `Private link ready. It works for ${result.days} days and takes up to five photographs.`;
+    $('ph-link').hidden = false; photoMail(); say('sheet-status', '');
+  });
+  $('ph-text').addEventListener('input', photoMail);
+  $('ph-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($<HTMLTextAreaElement>('ph-text').value); say('sheet-status', 'Message copied.'); }
+    catch { $<HTMLTextAreaElement>('ph-text').select(); say('sheet-status', 'Press copy on your keyboard to copy the message.'); }
+  });
+  $('ph-close').addEventListener('click', () => void save({ closeUpload: true } as any, 'Upload link closed.'));
+
+  ['f-date', 'f-time'].forEach((id) => $(id).addEventListener('input', drawClash));
+  $('f-save').addEventListener('click', () => {
+    if (drawClash()) return say('sheet-status', 'Pick a different time, then save.', true);
+    void save({ schedule: { date: $<HTMLInputElement>('f-date').value, time: $<HTMLInputElement>('f-time').value, place: $<HTMLInputElement>('f-where').value, confirmed: $<HTMLInputElement>('f-confirmed').checked } } as any, 'Filming details saved.');
+  });
+  $('u-save').addEventListener('click', () => void save({ published: {
+    approved: $<HTMLInputElement>('u-approved').checked, name: $<HTMLInputElement>('u-name').value, date: $<HTMLInputElement>('u-date').value,
+    city: $<HTMLInputElement>('u-city').value, country: $<HTMLInputElement>('u-country').value, thumb: $<HTMLSelectElement>('u-thumb').value,
+    instagram: $<HTMLInputElement>('u-instagram').value, tiktok: $<HTMLInputElement>('u-tiktok').value, facebook: $<HTMLInputElement>('u-facebook').value, youtube: $<HTMLInputElement>('u-youtube').value,
+  } } as any, 'Published details saved.'));
   $('export').addEventListener('click', () => {
     const columns: (keyof Applicant)[] = ['first', 'last', 'email', 'phone', 'instagram', 'city', 'country', 'status', 'favorite', 'meet', 'meetCity', 'availability', 'travel', 'tattoo', 'story', 'about', 'when', 'where', 'artist', 'extra', 'notes'];
     const cell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
@@ -207,6 +429,30 @@ import { series, statuses } from '../../data/stories';
   .counts div { padding: .9rem .6rem; text-align: center; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
   .counts dt { font-family: var(--type); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
   .counts dd { margin: .2rem 0 0; font-family: var(--display); font-weight: 800; font-size: 1.9rem; line-height: 1; }
+  .views { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1.4rem; }
+  .views button { min-height: 48px; padding: 0 1.2rem; border: 1px solid var(--ink); border-radius: 999px; background: var(--paper-2); color: var(--ink); font-family: var(--type); font-size: .86rem; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+  .views button[aria-selected='true'] { background: var(--ink); color: var(--paper-2); }
+  .country, .day { margin-top: 1.6rem; }
+  .country h3, .day h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0 0 .6rem; padding-bottom: .4rem; border-bottom: 2px solid var(--ink); font-family: var(--display); font-weight: 800; font-size: 1.5rem; line-height: 1.15; }
+  .n { font-family: var(--display); font-weight: 800; color: var(--red); }
+  .cities { list-style: none; margin: 0; padding: 0; }
+  .cityrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem 1rem; align-items: baseline; width: 100%; min-height: 56px; padding: .7rem .2rem; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--ink); color: var(--ink); font: inherit; cursor: pointer; }
+  .cityrow:hover strong, .cityrow:focus-visible strong { color: var(--red); }
+  .cityrow strong { font-family: var(--display); font-weight: 700; font-size: 1.25rem; overflow-wrap: anywhere; }
+  .cityrow .n { font-size: 1.4rem; }
+  .cityrow .sub { grid-column: 1 / -1; font-family: var(--type); font-size: .8rem; color: var(--ink-2); }
+  .slot { display: grid; gap: .35rem; width: 100%; margin-top: .8rem; text-align: left; padding: 1rem 1.1rem; background: var(--paper-2); border: 1px solid var(--ink); border-radius: 14px; color: var(--ink); font: inherit; cursor: pointer; }
+  .slot .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
+  .slot strong { font-family: var(--display); font-weight: 800; font-size: 1.25rem; }
+  .slot .where { font-family: var(--type); font-size: .84rem; color: var(--ink-2); overflow-wrap: anywhere; }
+  .slot .story { font-size: 1.02rem; line-height: 1.45; }
+  .strip { display: flex; gap: .4rem; margin-top: .3rem; }
+  .ph { width: 64px; height: 64px; object-fit: cover; border: 1px solid var(--ink); background: #fffdf6; }
+  .photos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .8rem; }
+  .photos li { display: grid; gap: .2rem; }
+  .big { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--ink); background: #fffdf6; }
+  .note { margin: 0; font-family: var(--type); font-size: .88rem; line-height: 1.45; color: var(--ink-2); }
+  #f-clash { color: var(--red); }
   .filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; gap: 1rem; align-items: end; margin-bottom: 1.2rem; }
   .tick { display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; font-family: var(--type); font-size: .9rem; cursor: pointer; }
   .tick input { width: 22px; height: 22px; accent-color: var(--red); }
