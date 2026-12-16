@@ -16,6 +16,7 @@ export const murostar = { code: 'INKEDABROAD', href: 'https://www.murostar.com/?
 
 /** Shelf order and titles from the Halls page. `film` is the id in films.ts. */
 export const shelf = [
+  { film: 'paul-booth', title: 'Paul, The Prince of Dark Tattooing' },
   { film: 'kari-barba', title: 'The Woman Who Changed Tattooing' },
   { film: 'murray-brothers', title: 'Tattoos for the Grim Hearted' },
   { film: 'sergey-fedotov', title: 'The Rugged Ramblers' },
