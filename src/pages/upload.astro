@@ -269,13 +269,35 @@ import { projects } from '../data/projects';
 
   $('login').addEventListener('submit', (event) => { event.preventDefault(); void unlock(($('password') as HTMLInputElement).value); });
   $('cancel').addEventListener('click', resetForm);
-  $('files').addEventListener('change', () => {
+  /**
+   * A small preview for the picker, made one photo at a time. Full size phone photos shown
+   * all at once use so much memory that a phone browser can reload the page and lose the selection.
+   */
+  async function preview(file: File): Promise<string> {
+    let bitmap: ImageBitmap;
+    try { bitmap = await createImageBitmap(file, { imageOrientation: 'from-image', resizeWidth: 320, resizeQuality: 'medium' } as ImageBitmapOptions); }
+    catch { bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    const scale = Math.min(1, 320 / bitmap.width);
+    const canvas = document.createElement('canvas'); canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.7));
+    canvas.width = canvas.height = 0;
+    return blob ? URL.createObjectURL(blob) : '';
+  }
+  $('files').addEventListener('change', async () => {
     const input = $('files') as HTMLInputElement;
-    const room = 100 - draft.length; const files = [...(input.files ?? [])];
-    for (const file of files.slice(0, Math.max(0, room))) draft.push({ file, url: URL.createObjectURL(file), turns: 0, caption: '', cover: false });
-    input.value = ''; drawThumbs();
-    if (files.length > room) say('entry-status', `An entry holds up to 100 photographs. ${Math.max(0, room)} of the ${files.length} you picked were added.`, true);
-    else say('entry-status', draft.length ? `${draft.length} of 100 photographs` : '');
+    const room = Math.max(0, 100 - draft.length); const files = [...(input.files ?? [])];
+    input.value = '';
+    const taking = files.slice(0, room);
+    for (let i = 0; i < taking.length; i++) {
+      say('entry-status', `Preparing photograph ${i + 1} of ${taking.length}`);
+      let url = '';
+      try { url = await preview(taking[i]); } catch { /* the photo still uploads; it just shows no preview */ }
+      draft.push({ file: taking[i], url, turns: 0, caption: '', cover: false });
+      if (i % 10 === 9 || i === taking.length - 1) drawThumbs();
+    }
+    if (files.length > room) say('entry-status', `An entry holds up to 100 photographs. ${room} of the ${files.length} you picked were added.`, true);
+    else say('entry-status', draft.length ? `${draft.length} of 100 photographs ready. Tap Publish or Save as draft.` : '');
   });
 
   $('entry').addEventListener('submit', async (event) => {
