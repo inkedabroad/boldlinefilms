@@ -1,18 +1,14 @@
 ---
 import { Image } from 'astro:assets';
-import '@fontsource/alegreya-sc/400.css';
-import '@fontsource/alegreya-sc/500.css';
 import Base from '../layouts/Base.astro';
-import '../styles/dakota.css';
+import '../styles/links-paper.css';
 import portrait from '../assets/photos/dakota.jpg';
-import hallsLogo from '../assets/links/halls-logo.webp';
-import lbiTitle from '../assets/links/lbi-title.webp';
-import iaLogo from '../assets/links/inked-abroad-logo.png';
 import boxImage from '../assets/links/artist-box.webp';
 import picklesLogo from '../assets/links/dr-pickles-logo.webp';
 import ezLogo from '../assets/links/ez-tattoo-logo.webp';
-import { socials, artistBox, drPickles, ezTattoo, shelf, tattooStories } from '../data/links';
+import { socials, artistBox, drPickles, ezTattoo, shelf, cards } from '../data/links';
 import { lifeBeyondInk, conventions, posterOf } from '../data/films';
+import { site } from '../data/site';
 
 const films = [...lifeBeyondInk, ...conventions];
 const posters = shelf.flatMap((entry) => {
@@ -20,92 +16,78 @@ const posters = shelf.flatMap((entry) => {
   const poster = film && posterOf(film);
   return film?.youtube && poster ? [{ title: entry.title, href: `https://youtu.be/${film.youtube}`, poster }] : [];
 });
+const outside = (href: string) => href.startsWith('http');
 ---
-<Base bare themeColor="#000000" title="Links" description="Dakota Weik, tattoo ethnographer and filmmaker. Films, The Halls of Ink, the Artist Box and partner codes.">
-  <div class="dakotaLinkPage">
-    <div class="dakotaLinkColumn">
-      <header class="dakotaLinkIntro">
-        <Image class="dakotaLinkPortrait" src={portrait} alt="Dakota in the rice terraces" widths={[480, 880, 1145]} sizes="(max-width: 520px) 100vw, 440px" loading="eager" fetchpriority="high" />
-        <div class="dakotaLinkIdentity">
-          <h1 class="dakotaLinkName">Dakota Weik</h1>
-          <p class="dakotaLinkBio">Tattoo ethnographer and filmmaker</p>
-          <nav class="dakotaLinkSocials" aria-label="Dakota on social media">
-            {socials.map((s) => (
-              <a href={s.href} target="_blank" rel="noopener noreferrer" class="dakotaLinkSocial" aria-label={s.label}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={s.path} /></svg>
-              </a>
-            ))}
-          </nav>
-        </div>
-      </header>
-
-      <nav class="dakotaMainCards" aria-label="Explore Dakota's work">
-        <div class="dakotaBubble dakotaMainCard dakotaLogoCard dakotaCardPending" aria-disabled="true">
-          <Image class="dakotaBrandLogo" src={hallsLogo} alt="" width={220} height={275} />
-          <span><strong>THE HALLS OF INK</strong><small>Find the world's best tattoo artists.</small></span>
-          <span class="dakotaPendingTag">Under construction</span>
-        </div>
-        <a href="https://lifebeyondinkseries.com" class="dakotaBubble dakotaMainCard" target="_blank" rel="noopener noreferrer">
-          <Image class="dakotaTitleArt" src={lbiTitle} alt="" width={360} height={152} />
-          <span><strong>LIFE BEYOND INK</strong><small>My film series</small><em class="dakotaCardCredit">Original films by @inkedabroad</em></span>
-        </a>
-        <a href="/" class="dakotaBubble dakotaMainCard dakotaLogoCard dakotaWorkCard">
-          <Image class="dakotaBrandLogo" src={iaLogo} alt="" width={642} height={428} />
-          <span><strong>MY FILM WORK</strong></span>
-          <span class="dakotaGo">Let’s film something</span>
-        </a>
-        {tattooStories.active && (
-          <a href={tattooStories.href} class="dakotaBubble dakotaMainCard dakotaLogoCard dakotaWorkCard">
-            <Image class="dakotaBrandLogo" src={iaLogo} alt="" width={642} height={428} />
-            <span><strong>{tattooStories.title}</strong><small>{tattooStories.line}</small></span>
-            <span class="dakotaGo">{tattooStories.button}</span>
+<Base bare title="Links" description="Dakota Weik, tattoo ethnographer and filmmaker. My life and work, films, Tattoo Stories, the Artist Box and partner codes.">
+  <div class="links">
+    <header class="links-head">
+      <h1>{site.name}</h1>
+      <p class="roles">{site.roles.join(' / ')}</p>
+      <hr class="rule" />
+      <Image class="portrait" src={portrait} alt="Dakota in the rice terraces" widths={[360, 640, 900]} sizes="(max-width: 520px) 62vw, 300px" loading="eager" fetchpriority="high" />
+      <nav class="socials" aria-label="Dakota on social media">
+        {socials.map((s) => (
+          <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={s.path} /></svg>
           </a>
-        )}
-        <div class="dakotaBubble dakotaMainCard dakotaLogoCard dakotaCardPending" aria-disabled="true">
-          <Image class="dakotaBrandLogo" src={iaLogo} alt="" width={642} height={428} />
-          <span><strong>MERCH AND PRINTS</strong></span>
-          <span class="dakotaPendingTag">Coming soon</span>
-        </div>
+        ))}
       </nav>
+    </header>
 
-      <section class="dakotaFilms" aria-labelledby="dakota-films-title">
-        <h2 class="dakotaSectionTitle" id="dakota-films-title">THE FILMS</h2>
-        <div class="dakotaFilmShelf" role="region" aria-label="Film posters. Swipe to explore" tabindex="0">
-          {posters.map((p) => (
-            <a class="dakotaBubble dakotaFilmPoster" href={p.href} target="_blank" rel="noopener noreferrer" aria-label={`Watch ${p.title} in a new tab`}>
-              <Image src={p.poster} alt={p.title} height={680} loading="lazy" />
-            </a>
-          ))}
+    <nav class="cards" aria-label="Explore Dakota's work">
+      {cards.map((card) => card.href ? (
+        <a class:list={['card', { lead: card.lead }]} href={card.href} target={outside(card.href) ? '_blank' : undefined} rel={outside(card.href) ? 'noopener noreferrer' : undefined}>
+          <strong>{card.title}</strong>
+          {card.line && <span class="line">{card.line}</span>}
+        </a>
+      ) : (
+        <div class="card pending" aria-disabled="true">
+          <strong>{card.title}</strong>
+          {card.line && <span class="line">{card.line}</span>}
+          {card.tag && <span class="tag">{card.tag}</span>}
         </div>
-        <p class="dakotaShelfHint">Swipe the series. Tap a poster to watch.</p>
-      </section>
+      ))}
+    </nav>
 
-      <a href={artistBox.href} class="dakotaBox" target="_blank" rel="sponsored noopener noreferrer"
-        aria-label={`My Artist Box, the custom handmade box I made for artists with Dr Pickles. Opens the box in the Dr Pickles shop.`}>
-        <span class="dakotaBoxStage"><Image src={boxImage} alt="" width={640} height={545} loading="eager" /></span>
-        <span class="dakotaBoxText">
-          <strong>MY ARTIST BOX</strong>
-          <small>The custom handmade box I made for artists, with Dr Pickles.</small>
-          <span class="dakotaBoxBuy"><span class="dakotaBoxButton">Shop the box</span></span>
-        </span>
-      </a>
-
-      <section class="dakotaPartners" aria-labelledby="dakota-partners-title">
-        <h2 id="dakota-partners-title" class="dakotaSectionTitle">PARTNER CODES</h2>
-        <div class="dakotaPasses">
-          <button type="button" class="dakotaBubble dakotaPartnerTile dakotaPass" id="pickles" data-code={drPickles.code} data-href={drPickles.href} aria-label="Dr Pickles. 10% off your order. Copy code and open shop in a new tab">
-            <Image class="dakotaPartnerArt" src={picklesLogo} alt="" width={520} height={425} loading="lazy" />
-            <span class="dakotaPartnerName">DR PICKLES</span><span class="dakotaPartnerCategory">Tattoo aftercare</span><span class="dakotaPartnerOffer">10% off your order</span>
-            <span class="dakotaPartnerChip dakotaPartnerChipCode" id="pickles-chip">{drPickles.code}</span>
-          </button>
-          <a href={ezTattoo.href} target="_blank" rel="sponsored noopener noreferrer" class="dakotaBubble dakotaPartnerTile dakotaPass" aria-label="EZ Tattoo. 10% off tattoo machines. Opens the shop in a new tab">
-            <Image class="dakotaPartnerArt" src={ezLogo} alt="" width={500} height={213} loading="lazy" />
-            <span class="dakotaPartnerName">EZ TATTOO</span><span class="dakotaPartnerCategory">Tattoo machines</span><span class="dakotaPartnerOffer">10% off</span><span class="dakotaPartnerChip">Shop</span>
+    <section class="films" aria-labelledby="films-title">
+      <hr class="rule" />
+      <h2 id="films-title">THE FILMS</h2>
+      <hr class="rule" />
+      <div class="shelf" role="region" aria-label="Film posters. Swipe to explore" tabindex="0">
+        {posters.map((p) => (
+          <a class="poster" href={p.href} target="_blank" rel="noopener noreferrer" aria-label={`Watch ${p.title} in a new tab`}>
+            <Image src={p.poster} alt={p.title} height={680} loading="lazy" />
           </a>
-        </div>
-      </section>
-    </div>
-    <div class="dakotaLinkToast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+        ))}
+      </div>
+      <p class="hint">Swipe the series. Tap a poster to watch.</p>
+    </section>
+
+    <a href={artistBox.href} class="box" target="_blank" rel="sponsored noopener noreferrer"
+      aria-label="My Artist Box, the custom handmade box I made for artists with Dr Pickles. Opens the box in the Dr Pickles shop.">
+      <span class="stage"><Image src={boxImage} alt="" width={640} height={545} loading="lazy" /></span>
+      <strong>MY ARTIST BOX</strong>
+      <span class="line">The custom handmade box I made for artists, with Dr Pickles.</span>
+      <span class="go">Shop the box</span>
+    </a>
+
+    <section class="partners" aria-labelledby="partners-title">
+      <hr class="rule" />
+      <h2 id="partners-title">PARTNER CODES</h2>
+      <hr class="rule" />
+      <div class="passes">
+        <button type="button" class="pass" id="pickles" data-code={drPickles.code} data-href={drPickles.href} aria-label="Dr Pickles. 10% off your order. Copy code and open shop in a new tab">
+          <Image class="art" src={picklesLogo} alt="" width={520} height={425} loading="lazy" />
+          <span class="name">DR PICKLES</span><span class="kind">Tattoo aftercare</span><span class="offer">10% off your order</span>
+          <span class="chip code" id="pickles-chip">{drPickles.code}</span>
+        </button>
+        <a href={ezTattoo.href} target="_blank" rel="sponsored noopener noreferrer" class="pass" aria-label="EZ Tattoo. 10% off tattoo machines. Opens the shop in a new tab">
+          <Image class="art" src={ezLogo} alt="" width={500} height={213} loading="lazy" />
+          <span class="name">EZ TATTOO</span><span class="kind">Tattoo machines</span><span class="offer">10% off</span><span class="chip">Shop</span>
+        </a>
+      </div>
+    </section>
+    <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
 </Base>
 
@@ -133,9 +115,10 @@ const posters = shelf.flatMap((entry) => {
     const blocked = !tab || tab.closed;
     const result = copied ? `Code ${code} copied` : `Could not copy. Use code ${code} at checkout.`;
     toast.textContent = blocked ? `${result} Popup blocked. Opening shop in this tab.` : result;
-    if (copied) { chip.textContent = 'Copied'; chip.classList.add('dakotaPartnerChipCopied'); }
+    toast.classList.add('on');
+    if (copied) { chip.textContent = 'Copied'; chip.classList.add('copied'); }
     setTimeout(() => {
-      toast.textContent = ''; chip.textContent = code; chip.classList.remove('dakotaPartnerChipCopied');
+      toast.textContent = ''; toast.classList.remove('on'); chip.textContent = code; chip.classList.remove('copied');
       busy = false; tile.removeAttribute('aria-busy');
       if (tab && !tab.closed) { try { tab.location.replace(shop); return; } catch { tab.close(); } }
       window.location.assign(shop);
@@ -154,11 +137,10 @@ const posters = shelf.flatMap((entry) => {
     let tab: Window | null = null;
     try {
       tab = window.open('about:blank', '_blank');
-      if (tab) { tab.opener = null; tab.document.title = 'Opening shop'; tab.document.documentElement.style.background = '#000'; }
+      if (tab) { tab.opener = null; tab.document.title = 'Opening shop'; tab.document.documentElement.style.background = '#F0E8D5'; }
     } catch { tab?.close(); tab = null; }
     if (copied) finish(true, tab);
     else if (pending) void pending.then((ok) => finish(ok, tab));
     else finish(false, tab);
   });
 </script>
-

@@ -26,7 +26,15 @@ export const shelf = [
 ] as const;
 
 /**
- * Sign up card for the tattoo story series. It stays off the link page until Dakota says to switch it on:
- * change `active` to true.
+ * The link page cards, in Dakota's order: him first, his projects second, commercial links last.
+ * A card with no `href` shows its `tag` and stays untappable. Add a card when its destination exists.
  */
-export const tattooStories = { active: false, title: 'TATTOO STORIES', line: 'Every tattoo has a story.', button: 'Share your tattoo story', href: '/tattoo-stories/' } as const;
+export interface LinkCard { title: string; line?: string; href?: string; tag?: string; lead?: boolean; }
+export const cards: LinkCard[] = [
+  { title: 'MY LIFE & WORK', line: 'My projects, travels, photography and journal.', href: '/', lead: true },
+  { title: 'THE HALLS OF INK', line: "Find the world's best tattoo artists.", tag: 'Under construction' },
+  { title: 'LIFE BEYOND INK', line: 'My film series', href: 'https://lifebeyondinkseries.com' },
+  { title: 'TATTOO STORIES', line: 'Exploring humanity through tattooing.', href: '/tattoo-stories/' },
+  { title: 'WORK WITH ME', line: 'Filmmaking and creative partnerships.', href: '/work-with-me/' },
+  { title: 'MERCH & PRINTS', line: 'Artwork and personal collections.', tag: 'Coming soon' },
+];
