@@ -1,11 +1,11 @@
 ---
-// Photos now lives in The Journal. Old links land on the same entry there.
+// Photos now lives in Along the Way. Old links land on the same entry there.
 import Base from '../layouts/Base.astro';
 ---
-<Base title="The Journal">
+<Base title="Along the Way">
   <meta slot="head" name="robots" content="noindex" />
   <noscript slot="head"><meta http-equiv="refresh" content="0; url=/journal/" /></noscript>
-  <p class="moved"><a href="/journal/">Continue to The Journal</a></p>
+  <p class="moved"><a href="/journal/">Continue to Along the Way</a></p>
 </Base>
 <script is:inline>
   (function () { var id = new URLSearchParams(location.search).get('open'); location.replace(id && /^[a-z0-9]+$/.test(id) ? '/journal/?entry=' + id : '/journal/'); })();

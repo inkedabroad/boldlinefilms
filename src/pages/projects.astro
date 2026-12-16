@@ -1,46 +1,174 @@
 ---
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
-import { Image } from 'astro:assets';
-import type { ImageMetadata } from 'astro';
-import { projects } from '../data/projects';
+import { projects, projectsIntro } from '../data/projects';
 const files = import.meta.glob<{ default: ImageMetadata }>('../assets/logos/*.{png,webp,jpg}', { eager: true });
 const logoOf = (name?: string) => (name ? Object.entries(files).find(([path]) => path.includes(`/${name}.`))?.[1].default : undefined);
+// The starting details for every project, with its artwork address, handed to the page's script.
+const data = await Promise.all(projects.map(async (project) => {
+  const logo = logoOf(project.logo);
+  return { ...project, art: logo ? (await getImage({ src: logo, width: 900 })).src : '' };
+}));
 ---
 <Base title="Projects" description="The projects of Dakota Weik, tattoo ethnographer and filmmaker, and his role in each.">
-  <PageHead title="Projects" />
-  <ol class="projects">
-    {projects.map((project) => (
-      <li>
-        {logoOf(project.logo) && (
-          <div class:list={['logo', project.logoOn]}>
-            <Image src={logoOf(project.logo)!} alt={`${project.name} logo`} widths={[360, 720]} sizes="(max-width: 700px) 70vw, 320px" />
-          </div>
-        )}
-        <h2>{project.name}</h2>
-        <p class="role">{project.role}</p>
-        {project.line && <p class="line">{project.line}</p>}
-        {project.href && <a class="go" href={project.href} target={project.href.startsWith('/') ? undefined : '_blank'} rel={project.href.startsWith('/') ? undefined : 'noopener'}>{project.linkLabel}</a>}
-        {project.note && <span class="note">{project.note}</span>}
-      </li>
-    ))}
-  </ol>
+  <PageHead title="Projects"><p>{projectsIntro}</p></PageHead>
+  <ol class="pgrid" id="projects" data-projects={JSON.stringify(data)}></ol>
+  <dialog class="pmodal" id="preview" aria-labelledby="preview-title"></dialog>
 </Base>
-<style>
-  .projects { list-style: none; padding: 0; margin: 0 auto; max-width: 1000px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--ink); }
-  li { padding: clamp(1.4rem, 3vw, 2.2rem) clamp(1rem, 2.5vw, 2rem); border-bottom: 1px solid var(--ink); text-align: center; }
-  li:nth-child(odd) { border-right: 1px solid var(--ink); }
-  li:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; }
-  .logo { --h: clamp(190px, 24vw, 250px); height: var(--h); display: flex; align-items: center; justify-content: center; margin: 0 auto 1.2rem; }
-  .logo img { height: var(--h); width: auto; max-width: 100%; object-fit: contain; mix-blend-mode: multiply; }
-  .logo.ink { background: var(--ink); border-radius: 14px; padding: 0 1.6rem; max-width: 380px; }
-  .logo.ink img { height: auto; max-height: calc(var(--h) - 2.8rem); mix-blend-mode: normal; }
-  .logo.print img { mix-blend-mode: normal; border: 1px solid var(--ink); padding: 6px; background: var(--paper-2); }
-  h2 { font-family: var(--display); font-weight: 800; font-size: clamp(1.6rem, 3vw, 2.2rem); line-height: 1.1; margin: 0 0 .4rem; }
-  .role { font-family: var(--type); font-size: .86rem; letter-spacing: .1em; text-transform: uppercase; color: var(--red); margin: 0 0 .7rem; }
-  .line { font-style: italic; font-size: 1.12rem; margin: 0 0 .9rem; }
-  .go { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--type); font-size: .92rem; text-decoration: none; border-bottom: 2px solid var(--red); }
-  .go:hover { color: var(--red); }
-  .note { display: inline-block; font-family: var(--type); font-size: .82rem; letter-spacing: .08em; text-transform: uppercase; padding: .5rem .9rem .35rem; border: 1px dashed var(--ink); border-radius: 999px; }
-  @media (max-width: 700px) { .projects { grid-template-columns: minmax(0, 1fr); } li:nth-child(odd) { border-right: 0; } }
+
+<script>
+  interface Photo { id: string; w: number; h: number; }
+  interface Social { label: string; url: string; }
+  interface Project {
+    id: string; title: string; category: string; line?: string; description?: string; role?: string; link?: string; linkLabel?: string;
+    socials?: Social[]; video?: string; comingSoon?: boolean; art?: string; logoOn?: string; cover?: Photo | null; photos?: Photo[];
+  }
+  const root = document.getElementById('projects')!;
+  const modal = document.getElementById('preview') as HTMLDialogElement;
+  const starting: Project[] = JSON.parse(root.dataset.projects || '[]');
+  let list = starting;
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+  };
+  const photoUrl = (id: string) => `/api/journey/photo/${id}`;
+
+  /** The picture for a project: the cover Dakota uploaded, or its logo, or a plain plate with its name. */
+  function plate(project: Project, index: number, big: boolean): HTMLElement {
+    const box = el('span', 'pplate');
+    if (project.cover) {
+      box.classList.add('photo');
+      const img = el('img'); img.src = photoUrl(project.cover.id); img.width = project.cover.w; img.height = project.cover.h; img.alt = ''; img.loading = big ? 'eager' : 'lazy';
+      box.append(img);
+    } else if (project.art) {
+      box.classList.add(project.logoOn === 'ink' ? 'ink' : project.logoOn === 'print' ? 'print' : 'logo');
+      const img = el('img'); img.src = project.art; img.alt = ''; img.loading = big ? 'eager' : 'lazy';
+      box.append(img);
+    } else {
+      box.classList.add('plain');
+      box.append(el('span', undefined, project.title));
+    }
+    return box;
+  }
+
+  /** A YouTube or Vimeo link turned into its player address. */
+  function player(link: string): string {
+    try {
+      const url = new URL(link);
+      if (/youtu\.be$/.test(url.hostname)) return `https://www.youtube-nocookie.com/embed/${url.pathname.slice(1).split('/')[0]}`;
+      if (/youtube\.com$/.test(url.hostname)) { const id = url.searchParams.get('v') || url.pathname.split('/').pop(); return id ? `https://www.youtube-nocookie.com/embed/${id}` : ''; }
+      const vimeo = url.pathname.match(/(\d+)(?:\/([0-9a-f]+))?/);
+      if (/vimeo\.com$/.test(url.hostname) && vimeo) return `https://player.vimeo.com/video/${vimeo[1]}?${new URLSearchParams({ ...(vimeo[2] ? { h: vimeo[2] } : {}), title: '0', byline: '0', portrait: '0', dnt: '1' })}`;
+    } catch { /* shows no player */ }
+    return '';
+  }
+  function outLink(href: string, text: string, cls: string): HTMLAnchorElement {
+    const a = el('a', cls, text); a.href = href;
+    if (!href.startsWith('/')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    return a;
+  }
+
+  function open(project: Project, index: number) {
+    const close = el('button', 'pclose', 'Close'); close.type = 'button'; close.addEventListener('click', () => modal.close());
+    const sheet = el('article', 'psheet');
+    sheet.append(plate(project, index, true));
+    const text = el('div', 'ptext');
+    text.append(el('p', 'pcat', project.category));
+    const title = el('h2', undefined, project.title); title.id = 'preview-title'; text.append(title);
+    if (project.comingSoon) text.append(el('p', 'psoon', 'Coming soon'));
+    if (project.line) text.append(el('p', 'pline', project.line));
+    if (project.description) project.description.split(/\n{2,}/).forEach((para) => text.append(el('p', 'pbody', para)));
+    if (project.role) { const role = el('p', 'prole'); role.append(el('span', undefined, 'My role'), project.role); text.append(role); }
+    sheet.append(text);
+    const embed = project.video ? player(project.video) : '';
+    if (embed) {
+      const frame = el('div', 'pvideo'); const iframe = el('iframe');
+      iframe.src = embed; iframe.title = `${project.title} video`; iframe.allow = 'fullscreen; picture-in-picture'; iframe.allowFullscreen = true; iframe.loading = 'lazy';
+      frame.append(iframe); sheet.append(frame);
+    }
+    if (project.photos?.length) {
+      const prints = el('div', 'pprints');
+      project.photos.forEach((photo) => { const img = el('img'); img.src = photoUrl(photo.id); img.width = photo.w; img.height = photo.h; img.alt = `${project.title} photograph`; img.loading = 'lazy'; prints.append(img); });
+      sheet.append(prints);
+    }
+    const links = el('div', 'plinks');
+    if (project.link) links.append(outLink(project.link, project.linkLabel || `Explore ${project.title}`, 'button'));
+    (project.socials ?? []).forEach((social) => links.append(outLink(social.url, social.label, 'psocial')));
+    if (links.children.length) sheet.append(links);
+    modal.replaceChildren(close, sheet);
+    modal.showModal(); modal.scrollTop = 0;
+  }
+  // Closing the preview stops any video and returns the visitor to the same place on the page.
+  modal.addEventListener('close', () => modal.replaceChildren());
+  modal.addEventListener('click', (event) => { if (event.target === modal) modal.close(); });
+
+  function render() {
+    root.replaceChildren(...list.map((project, index) => {
+      const li = el('li'); const card = el('button', 'pcard'); card.type = 'button';
+      card.setAttribute('aria-haspopup', 'dialog');
+      card.append(plate(project, index, false));
+      const meta = el('span', 'pmeta');
+      meta.append(el('span', 'pnum', String(index + 1).padStart(2, '0')), el('span', 'pcat', project.category));
+      card.append(meta, el('strong', undefined, project.title));
+      if (project.line) card.append(el('span', 'pline', project.line));
+      if (project.comingSoon) card.append(el('span', 'psoon', 'Coming soon'));
+      card.addEventListener('click', () => open(project, index));
+      li.append(card); return li;
+    }));
+  }
+  render();
+  // Details Dakota has changed on his desk take over from the starting details.
+  fetch('/api/journey/site').then((r) => (r.ok ? r.json() : null)).then((data) => {
+    const edits: Record<string, Partial<Project>> = data?.projects ?? {};
+    if (Object.keys(edits).length === 0) return;
+    list = starting.map((project) => ({ ...project, ...(edits[project.id] ?? {}) }));
+    render();
+  }).catch(() => { /* the starting details stay */ });
+</script>
+
+<style is:global>
+  .pgrid { list-style: none; padding: 0; margin: 0 auto; max-width: 1080px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.8rem, 4vw, 3rem) clamp(1.4rem, 3.4vw, 2.6rem); }
+  .pcard { display: grid; gap: .45rem; width: 100%; padding: 0; background: none; border: 0; text-align: left; color: var(--ink); font: inherit; cursor: pointer; align-content: start; }
+  .pplate { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; border: 1px solid var(--ink); background: var(--paper-2); overflow: hidden; padding: 8px; }
+  .pplate img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+  .pplate.photo img { width: 100%; height: 100%; object-fit: cover; }
+  .pplate.logo { padding: 1.4rem; }
+  .pplate.logo img { mix-blend-mode: multiply; }
+  .pplate.ink { background: var(--ink); padding: 1.8rem; }
+  .pplate.print { padding: 1.2rem; }
+  .pplate.plain { background: var(--ink); }
+  .pplate.plain span { font-family: var(--plate); font-size: clamp(2.2rem, 7vw, 3.4rem); line-height: 1; color: var(--paper-2); text-align: center; padding: 0 1rem; }
+  .pmeta { display: flex; gap: .8rem; align-items: baseline; margin-top: .5rem; }
+  .pnum { font-family: var(--plate); font-size: 1.5rem; line-height: 1; color: var(--red); }
+  .pcat { font-family: var(--type); font-size: .82rem; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin: 0; }
+  .pcard strong { font-family: var(--display); font-weight: 800; font-size: clamp(1.6rem, 3.4vw, 2.3rem); line-height: 1.06; }
+  .pcard:hover strong, .pcard:focus-visible strong { color: var(--red); }
+  .pcard:focus-visible { outline: 2px solid var(--red); outline-offset: 6px; }
+  .pline { font-style: italic; font-size: 1.1rem; line-height: 1.45; color: var(--ink-2); margin: 0; }
+  .psoon { justify-self: start; font-family: var(--type); font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; padding: .45rem .8rem .3rem; border: 1px dashed var(--ink); border-radius: 999px; margin: .2rem 0 0; width: max-content; }
+  @media (max-width: 700px) { .pgrid { grid-template-columns: minmax(0, 1fr); } }
+
+  .pmodal { width: min(860px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--ink); border-radius: 16px; background: var(--paper); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
+  .pmodal::backdrop { background: rgba(20, 17, 12, .78); }
+  .pclose { position: sticky; top: .7rem; float: right; margin: .7rem .7rem 0 0; z-index: 2; font-family: var(--type); font-size: .82rem; letter-spacing: .1em; text-transform: uppercase; min-height: 44px; padding: .15rem 1.1rem 0; background: var(--ink); color: var(--paper-2); border: 0; border-radius: 999px; cursor: pointer; }
+  .psheet { padding: clamp(1.1rem, 4vw, 2.2rem); display: grid; gap: 1.4rem; clear: both; }
+  .psheet .pplate { aspect-ratio: 16 / 10; }
+  .ptext { display: grid; gap: .7rem; }
+  .ptext h2 { font-family: var(--display); font-weight: 800; font-size: clamp(2.1rem, 6vw, 3.4rem); line-height: 1.02; margin: 0; }
+  .ptext .pline { font-size: clamp(1.2rem, 2.2vw, 1.45rem); color: var(--ink); }
+  .pbody { font-size: 1.14rem; line-height: 1.65; margin: 0; white-space: pre-line; }
+  .prole { margin: .3rem 0 0; padding-top: .9rem; border-top: 1px solid var(--ink); font-size: 1.1rem; }
+  .prole span { display: block; font-family: var(--type); font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin-bottom: .2rem; }
+  .pvideo { position: relative; aspect-ratio: 16 / 9; background: var(--ink); border: 1px solid var(--ink); }
+  .pvideo iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .pprints { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .8rem; }
+  .pprints img { display: block; width: 100%; height: auto; border: 1px solid var(--ink); padding: 6px; background: var(--paper-2); }
+  .plinks { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; align-items: center; }
+  .psocial { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--type); font-size: .9rem; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; border-bottom: 2px solid var(--red); }
+  .psocial:hover { color: var(--red); }
+  @media (max-width: 700px) { .pmodal { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; } }
 </style>

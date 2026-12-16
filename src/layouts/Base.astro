@@ -76,12 +76,27 @@ const person = {
   </footer>
   )}
 <script>
-  // The flags follow the same list as the world map. The page is built with the starting list and catches up here.
-  const been = document.getElementById('been');
-  if (been) fetch('/api/journey/countries').then((r) => (r.ok ? r.json() : null)).then((data) => {
-    const list: Array<{ code: string; name: string }> | undefined = data?.countries;
-    const track = been.querySelector<HTMLElement>('.flagtrack');
-    if (!list || !track) return;
+  // The section name and the flags are built with their starting values and catch up here with what Dakota has saved.
+  interface SiteData { name: string; countries: Array<{ code: string; name: string }>; at: number; }
+  async function siteData(): Promise<SiteData | null> {
+    try { const saved = JSON.parse(sessionStorage.getItem('site-data') || 'null') as SiteData | null; if (saved && Date.now() - saved.at < 120000) return saved; } catch { /* fetch below */ }
+    const res = await fetch('/api/journey/site'); if (!res.ok) return null;
+    const data = await res.json(); const fresh = { name: data.name || '', countries: data.countries || [], at: Date.now() };
+    try { sessionStorage.setItem('site-data', JSON.stringify(fresh)); } catch { /* used for this page only */ }
+    return fresh;
+  }
+  siteData().then((data) => {
+    if (!data) return;
+    if (data.name) {
+      const link = document.querySelector('nav a[href="/journal/"]'); const before = link?.textContent || '';
+      if (link) link.textContent = data.name;
+      if (location.pathname.startsWith('/journal')) {
+        const heading = document.querySelector('.page-head h1'); if (heading) heading.textContent = data.name;
+        if (before && document.title.includes(before)) document.title = document.title.replace(before, data.name);
+      }
+    }
+    const been = document.getElementById('been'); const track = been?.querySelector<HTMLElement>('.flagtrack'); const list = data.countries;
+    if (!been || !track) return;
     const shown = [...track.querySelectorAll('a:not([aria-hidden])')].map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get('country')).join();
     if (shown === list.map((c) => c.code).join()) return;
     const flag = (c: { code: string; name: string }, copy: boolean) => {
@@ -94,7 +109,7 @@ const person = {
     track.style.animationDuration = `${Math.max(20, Math.round(list.length * 1.7))}s`;
     document.getElementById('been-count')!.textContent = String(list.length);
     been.hidden = list.length === 0;
-  }).catch(() => { /* the starting list stays */ });
+  }).catch(() => { /* the starting values stay */ });
 </script>
 </body>
 </html>

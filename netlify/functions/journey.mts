@@ -1,6 +1,6 @@
 import { getStore } from '@netlify/blobs';
 import type { Config } from '@netlify/functions';
-import { handleJourney, type Entry, type JourneyStore } from '../../src/server/journey-core';
+import { handleJourney, type Entry, type JourneyStore, type Settings } from '../../src/server/journey-core';
 
 // Photos and the entry list live in Netlify Blobs, which needs no extra account or keys.
 function blobStore(): JourneyStore {
@@ -13,6 +13,8 @@ function blobStore(): JourneyStore {
     deletePhoto: async (id) => { await store.delete(`photo/${id}`); },
     getCountries: async () => ((await store.get('countries', { type: 'json' })) as string[] | null) ?? null,
     setCountries: async (codes) => { await store.setJSON('countries', codes); },
+    getSettings: async () => ((await store.get('settings', { type: 'json' })) as Settings | null) ?? null,
+    setSettings: async (settings) => { await store.setJSON('settings', settings); },
   };
 }
 

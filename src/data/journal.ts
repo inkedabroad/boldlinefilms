@@ -2,9 +2,9 @@ import { getImage } from 'astro:assets';
 import { allCountries } from './countries';
 import { lifeBeyondInk, conventions, posterOf, watchUrl, type Film } from './films';
 
-/** The Journal's name and description. */
+/** The section's starting name and description. Dakota can change the name on his desk, and the site follows. */
 export const journal = {
-  title: 'The Journal',
+  title: 'Along the Way',
   description: 'Photographs, encounters and observations from a life spent exploring the world.',
   mapTitle: 'The Journey So Far',
 } as const;

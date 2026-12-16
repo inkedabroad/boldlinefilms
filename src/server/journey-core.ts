@@ -1,4 +1,5 @@
 import { allCountries, countryByCode, visitedSeed } from '../data/countries';
+import { projects as projectList } from '../data/projects';
 
 /**
  * The Journal: Dakota's photographs and writing, and the list of countries he has been to. Request handling lives here, with storage passed in,
@@ -17,7 +18,17 @@ export interface Entry {
   films: string[];
 }
 
+/** What Dakota has changed about one project on the desk. Fields he has left alone are absent. */
+export interface ProjectEdit {
+  title: string; category: string; line: string; description: string; role: string; link: string; linkLabel: string;
+  socials: Array<{ label: string; url: string }>; video: string; cover: Photo | null; photos: Photo[]; comingSoon: boolean;
+}
+export interface Settings { journalName?: string; projects?: Record<string, ProjectEdit>; }
+
 export interface JourneyStore {
+  /** Site settings Dakota has saved: the section name and his project edits. Null until he saves any. */
+  getSettings(): Promise<Settings | null>;
+  setSettings(settings: Settings): Promise<void>;
   getIndex(): Promise<Entry[]>;
   setIndex(entries: Entry[]): Promise<void>;
   getPhoto(id: string): Promise<ArrayBuffer | null>;
@@ -45,6 +56,17 @@ const clean = (value: unknown, max: number) => String(value ?? '').replace(/\u00
 const isJpeg = (bytes: Uint8Array) => bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 const countryByName = new Map(allCountries.map((c) => [c.name.toLowerCase(), c.code]));
 const FILM_ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
+const projectIds = new Set(projectList.map((p) => p.id));
+/** A web address Dakota typed. Returns '' when empty and null when it is something other than a web link or a page on this site. */
+function link(value: unknown, sitePath = false): string | null {
+  const text = clean(value, 400);
+  if (!text) return '';
+  if (sitePath && /^\/[a-z0-9/_-]*$/i.test(text)) return text;
+  try { const url = new URL(text); return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null; } catch { return null; }
+}
+const VIDEO_HOSTS = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com)$/;
+const photoList = (value: unknown, max: number): Photo[] => (Array.isArray(value) ? value : [])
+  .filter((p: any) => ID.test(p?.id) && p.w > 0 && p.h > 0).slice(0, max).map((p: any) => ({ id: p.id, w: Math.round(p.w), h: Math.round(p.h) }));
 
 /**
  * Entries saved before the Journal existed have no country, city, status, cover or films.
@@ -92,6 +114,10 @@ export async function handleJourney(req: Request, store: JourneyStore, password:
   if (method === 'GET' && path === '/api/journey')
     return json({ entries: sortEntries(await store.getIndex()).filter((e) => e.status === 'published'), countries: await visited(store) });
   if (method === 'GET' && path === '/api/journey/countries') return json({ countries: await visited(store) });
+  if (method === 'GET' && path === '/api/journey/site') {
+    const settings = (await store.getSettings()) ?? {};
+    return json({ name: settings.journalName ?? '', countries: await visited(store), projects: settings.projects ?? {} });
+  }
   if (method === 'GET' && photoMatch) {
     const bytes = ID.test(photoMatch[1]) ? await store.getPhoto(photoMatch[1]) : null;
     if (!bytes) return new Response('Not found', { status: 404 });
@@ -103,7 +129,47 @@ export async function handleJourney(req: Request, store: JourneyStore, password:
   if (!safeEqual(req.headers.get('x-journey-key') || '', password)) return json({ error: 'Wrong password' }, 401);
 
   if (method === 'POST' && path === '/api/journey/login') return json({ ok: true });
-  if (method === 'GET' && path === '/api/journey/all') return json({ entries: sortEntries(await store.getIndex()), countries: await visited(store) });
+  if (method === 'GET' && path === '/api/journey/all') {
+    const settings = (await store.getSettings()) ?? {};
+    return json({ entries: sortEntries(await store.getIndex()), countries: await visited(store), name: settings.journalName ?? '', projects: settings.projects ?? {} });
+  }
+
+  if (method === 'PUT' && path === '/api/journey/settings') {
+    let body: any;
+    try { body = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
+    const settings: Settings = (await store.getSettings()) ?? {};
+    if (body?.journalName !== undefined) {
+      const name = clean(body.journalName, 40);
+      if (name) settings.journalName = name; else delete settings.journalName;
+    }
+    if (body?.project !== undefined) {
+      const p = body.project;
+      if (!projectIds.has(p?.id)) return json({ error: 'That project is outside the list.' }, 400);
+      const title = clean(p.title, 120);
+      if (!title) return json({ error: 'A project needs a title.' }, 400);
+      const primary = link(p.link, true), video = link(p.video);
+      if (primary === null) return json({ error: 'The website link needs to start with https://' }, 400);
+      if (video === null || (video && !VIDEO_HOSTS.test(new URL(video).hostname))) return json({ error: 'The video needs to be a YouTube or Vimeo link.' }, 400);
+      const socials: ProjectEdit['socials'] = [];
+      for (const s of (Array.isArray(p.socials) ? p.socials : []).slice(0, 8)) {
+        const label = clean(s?.label, 30), url = link(s?.url);
+        if (!label && !url) continue;
+        if (!label || !url) return json({ error: 'Each social link needs a name and a link that starts with https://' }, 400);
+        socials.push({ label, url });
+      }
+      const cover = photoList(p.cover ? [p.cover] : [], 1)[0] ?? null;
+      const photos = photoList(p.photos, 12);
+      const before = settings.projects?.[p.id];
+      const kept = new Set([cover?.id, ...photos.map((x) => x.id)]);
+      for (const old of [before?.cover, ...(before?.photos ?? [])]) if (old && !kept.has(old.id)) await store.deletePhoto(old.id);
+      settings.projects = { ...(settings.projects ?? {}), [p.id]: {
+        title, category: clean(p.category, 80), line: clean(p.line, 300), description: clean(p.description, 6000), role: clean(p.role, 200),
+        link: primary, linkLabel: clean(p.linkLabel, 60), socials, video, cover, photos, comingSoon: p.comingSoon === true,
+      } };
+    }
+    await store.setSettings(settings);
+    return json({ name: settings.journalName ?? '', projects: settings.projects ?? {} });
+  }
 
   if (method === 'PUT' && path === '/api/journey/countries') {
     let body: any;

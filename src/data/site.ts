@@ -11,10 +11,8 @@ export const site = {
 
 export const nav = [
   { href: '/projects/', label: 'Projects' },
-  { href: '/tattoo-stories/', label: 'Tattoo Stories' },
-  { href: '/journal/', label: 'The Journal' },
+  { href: '/journal/', label: 'Along the Way' },
   { href: '/portfolio/', label: 'Portfolio' },
   { href: '/about/', label: 'About' },
-  { href: '/work-with-me/', label: 'Work With Me' },
   { href: '/contact/', label: 'Contact' },
 ] as const;

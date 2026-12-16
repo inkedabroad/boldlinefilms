@@ -2,7 +2,8 @@
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
 import { allCountries } from '../data/countries';
-import { journalFilms } from '../data/journal';
+import { journalFilms, journal } from '../data/journal';
+import { projects } from '../data/projects';
 ---
 <Base title="Journal desk">
   <meta slot="head" name="robots" content="noindex, nofollow" />
@@ -58,6 +59,34 @@ import { journalFilms } from '../data/journal';
       </div>
       <p class="status" id="country-status" role="status" hidden></p>
       <ul id="visited" class="chips"></ul>
+    </section>
+
+    <form class="panel" id="project" data-projects={JSON.stringify(projects)}>
+      <h2>Projects</h2>
+      <label>Project<select id="p-id">{projects.map((p) => <option value={p.id}>{p.title}</option>)}</select></label>
+      <label>Title<input id="p-title" maxlength="120" required /></label>
+      <label>Category<input id="p-category" maxlength="80" /></label>
+      <label>Short description<textarea id="p-line" rows="2" maxlength="300"></textarea></label>
+      <label>Longer description<textarea id="p-description" rows="8" maxlength="6000"></textarea></label>
+      <label>My role<input id="p-role" maxlength="200" /></label>
+      <label>Website link<input id="p-link" maxlength="400" inputmode="url" /></label>
+      <label>Words on the button<input id="p-link-label" maxlength="60" /></label>
+      <label>Social links, one per line, the name then the link<textarea id="p-socials" rows="3"></textarea></label>
+      <label>Video trailer, a YouTube or Vimeo link<input id="p-video" maxlength="400" inputmode="url" /></label>
+      <label class="check"><input type="checkbox" id="p-soon" /> Coming soon</label>
+      <label class="pick">Cover<input id="p-cover-file" type="file" accept="image/*" /></label>
+      <ul id="p-cover" class="thumbs"></ul>
+      <label class="pick">More photographs<input id="p-files" type="file" accept="image/*" multiple /></label>
+      <ul id="p-thumbs" class="thumbs"></ul>
+      <p class="status" id="project-status" role="status" hidden></p>
+      <div class="row"><button type="submit" class="button" id="save-project">Save project</button></div>
+    </form>
+
+    <section class="panel">
+      <h2>Section name</h2>
+      <label>Name in the menu<input id="journal-name" maxlength="40" placeholder={journal.title} /></label>
+      <div class="row"><button type="button" class="button" id="save-name">Save name</button></div>
+      <p class="status" id="name-status" role="status" hidden></p>
     </section>
   </div>
 </Base>
@@ -203,6 +232,8 @@ import { journalFilms } from '../data/journal';
     if (!res.ok) return;
     const data = await res.json();
     visited = data.countries; drawEntries(data.entries); drawVisited();
+    ($('journal-name') as HTMLInputElement).value = data.name || '';
+    projectEdits = data.projects || {}; fillProject();
   }
 
   async function unlock(candidate: string): Promise<boolean> {
@@ -252,10 +283,75 @@ import { journalFilms } from '../data/journal';
         films: filmBoxes().filter((box) => box.checked).map((box) => box.value),
       }) });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Saving failed.');
-      resetForm(); say('entry-status', status === 'draft' ? 'Saved as a draft. Only you can see it.' : 'Published. It is live in The Journal.'); await load();
+      resetForm(); say('entry-status', status === 'draft' ? 'Saved as a draft. Only you can see it.' : 'Published. It is live.'); await load();
     } catch (error) {
       say('entry-status', `${(error as Error).message} Everything you entered is still here. Tap the button to try again.`, true);
     } finally { buttons.forEach((b) => { b.disabled = false; }); }
+  });
+
+  // Projects
+  interface Social { label: string; url: string; }
+  interface ProjectData { id: string; title: string; category?: string; line?: string; description?: string; role?: string; link?: string; linkLabel?: string; socials?: Social[]; video?: string; comingSoon?: boolean; cover?: Photo | null; photos?: Photo[]; }
+  interface Pending { photo?: Photo; file?: File; url: string; }
+  const projectDefaults: ProjectData[] = JSON.parse($('project').dataset.projects || '[]');
+  let projectEdits: Record<string, ProjectData> = {};
+  let pCover: Pending | null = null;
+  let pPhotos: Pending[] = [];
+  const field = (id: string) => $(id) as HTMLInputElement;
+  const pending = (photo: Photo): Pending => ({ photo, url: `/api/journey/photo/${photo.id}` });
+
+  function drawProjectPhotos() {
+    const tile = (item: Pending, remove: () => void) => {
+      const li = document.createElement('li'); const img = document.createElement('img'); img.src = item.url; img.alt = '';
+      const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Remove'; button.addEventListener('click', remove);
+      li.append(img, button); return li;
+    };
+    $('p-cover').replaceChildren(...(pCover ? [tile(pCover, () => { pCover = null; drawProjectPhotos(); })] : []));
+    $('p-thumbs').replaceChildren(...pPhotos.map((item, i) => tile(item, () => { pPhotos.splice(i, 1); drawProjectPhotos(); })));
+  }
+  function fillProject() {
+    const id = ($('p-id') as HTMLSelectElement).value;
+    const p = { ...projectDefaults.find((d) => d.id === id)!, ...(projectEdits[id] ?? {}) };
+    field('p-title').value = p.title; field('p-category').value = p.category ?? ''; field('p-line').value = p.line ?? ''; field('p-description').value = p.description ?? '';
+    field('p-role').value = p.role ?? ''; field('p-link').value = p.link ?? ''; field('p-link-label').value = p.linkLabel ?? ''; field('p-video').value = p.video ?? '';
+    field('p-socials').value = (p.socials ?? []).map((s) => `${s.label} ${s.url}`).join('\n'); field('p-soon').checked = p.comingSoon === true;
+    pCover = p.cover ? pending(p.cover) : null; pPhotos = (p.photos ?? []).map(pending);
+    drawProjectPhotos(); say('project-status', '');
+  }
+  $('p-id').addEventListener('change', fillProject);
+  $('p-cover-file').addEventListener('change', () => { const input = field('p-cover-file'); const file = input.files?.[0]; if (file) pCover = { file, url: URL.createObjectURL(file) }; input.value = ''; drawProjectPhotos(); });
+  $('p-files').addEventListener('change', () => { const input = field('p-files'); for (const file of input.files ?? []) pPhotos.push({ file, url: URL.createObjectURL(file) }); input.value = ''; drawProjectPhotos(); });
+  async function sendPhoto(item: Pending): Promise<Photo> {
+    if (item.photo) return item.photo;
+    const { blob, w, h } = await toJpeg(item.file!);
+    const res = await api('/photo', { method: 'POST', body: blob, headers: { 'content-type': 'image/jpeg', 'x-photo-width': String(w), 'x-photo-height': String(h) } });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Upload failed.');
+    item.photo = (await res.json()).photo; item.file = undefined; item.url = `/api/journey/photo/${item.photo!.id}`;
+    return item.photo!;
+  }
+  $('project').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = $('save-project') as HTMLButtonElement; button.disabled = true;
+    try {
+      say('project-status', 'Saving');
+      const cover = pCover ? await sendPhoto(pCover) : null;
+      const photos: Photo[] = []; for (const item of pPhotos) photos.push(await sendPhoto(item));
+      // Each line of social links is a name followed by its link.
+      const socials = field('p-socials').value.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => { const parts = line.split(/\s+/); const url = parts.pop() || ''; return { label: parts.join(' '), url }; });
+      const res = await api('/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: {
+        id: ($('p-id') as HTMLSelectElement).value, title: field('p-title').value, category: field('p-category').value, line: field('p-line').value, description: field('p-description').value,
+        role: field('p-role').value, link: field('p-link').value, linkLabel: field('p-link-label').value, socials, video: field('p-video').value, comingSoon: field('p-soon').checked, cover, photos,
+      } }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Saving failed.');
+      projectEdits = (await res.json()).projects; drawProjectPhotos(); say('project-status', 'Saved. It is live on the Projects page.');
+    } catch (error) { say('project-status', `${(error as Error).message} Everything you entered is still here.`, true); } finally { button.disabled = false; }
+  });
+
+  $('save-name').addEventListener('click', async () => {
+    const res = await api('/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ journalName: field('journal-name').value }) });
+    if (!res.ok) return say('name-status', 'That could not be saved. Try again.', true);
+    try { sessionStorage.removeItem('site-data'); } catch { /* refreshes within two minutes */ }
+    say('name-status', 'Saved. The menu shows the new name.');
   });
 
   // Stay unlocked while this browser tab is open

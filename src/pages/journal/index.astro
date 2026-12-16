@@ -51,7 +51,7 @@ const films = await filmCards();
 
   function renderEntry(entry: Entry) {
     document.title = `${headingOf(entry)} | Dakota Weik`;
-    const back = el('a', 'jback', '← The Journal'); back.href = '/journal/';
+    const back = el('a', 'jback', `← ${document.querySelector('nav a[href="/journal/"]')?.textContent || 'Back'}`); back.href = '/journal/';
     const article = el('article', 'jread');
     const head = el('header');
     const label = labelOf(entry);
