@@ -62,7 +62,7 @@
 @media (prefers-reduced-motion: reduce) { .links .card, .links .toast { transition: none; } }
 
 /* A nod to the Sullen family: the badge and the tag, closing the page. */
-.links .family { margin-top: 2.6rem; padding-top: 1.6rem; border-top: 3px double var(--ink); display: grid; justify-items: center; gap: .8rem; }
+.links .family { margin-top: 2.6rem; display: grid; justify-items: center; gap: .8rem; }
 .links .family .badge { width: 120px; height: auto; display: block; }
 .links .family p { margin: 0; font-family: var(--type); font-size: .95rem; letter-spacing: .2em; color: var(--ink); }
 .links .family { text-decoration: none; color: var(--ink); }

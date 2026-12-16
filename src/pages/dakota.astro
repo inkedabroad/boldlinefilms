@@ -81,6 +81,10 @@ const outside = (href: string) => href.startsWith('http');
       <span class="go">Shop the box</span>
     </a>
 
+    <a class="family" href="https://sullenclothing.com/" target="_blank" rel="noopener noreferrer" aria-label="Sullen Clothing. Opens in a new tab">
+      <Image class="badge" src={sullenBadge} alt="" width={240} loading="lazy" />
+      <p>#SULLENFAMILY</p>
+    </a>
     <section class="partners" aria-labelledby="partners-title">
       <hr class="rule" />
       <h2 id="partners-title">PARTNER CODES</h2>
@@ -103,10 +107,6 @@ const outside = (href: string) => href.startsWith('http');
       </div>
       <p class="hint">Swipe the discounts. Tap a code to copy it and open the shop.</p>
     </section>
-    <a class="family" href="https://sullenclothing.com/" target="_blank" rel="noopener noreferrer" aria-label="Sullen Clothing. Opens in a new tab">
-      <Image class="badge" src={sullenBadge} alt="" width={240} loading="lazy" />
-      <p>#SULLENFAMILY</p>
-    </a>
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
 </Base>
