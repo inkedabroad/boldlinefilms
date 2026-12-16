@@ -209,3 +209,6 @@ export const countryByCode = new Map(allCountries.map((c) => [c.code, c]));
  * Countries he adds or removes on the Journal desk are saved on the site and take over from it.
  */
 export const visitedSeed: string[] = ['AD', 'AL', 'AT', 'AU', 'BA', 'BB', 'BE', 'BG', 'BR', 'BS', 'BZ', 'CA', 'CH', 'CN', 'CO', 'CR', 'DE', 'DO', 'EE', 'ES', 'FR', 'GB', 'GR', 'HR', 'HU', 'IE', 'IN', 'IT', 'JP', 'KN', 'LC', 'LI', 'LT', 'LU', 'LV', 'MA', 'MC', 'MD', 'ME', 'MK', 'MX', 'MY', 'NL', 'NZ', 'PA', 'PH', 'PL', 'PT', 'RO', 'RS', 'SI', 'SK', 'TR', 'TT', 'TW', 'US', 'VA', 'XK'];
+
+/** The address of a country's page: "Bosnia and Herzegovina" lives at /journal/bosnia-and-herzegovina/. */
+export const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

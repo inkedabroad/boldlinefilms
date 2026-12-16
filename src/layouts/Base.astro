@@ -7,7 +7,7 @@ import '@fontsource/im-fell-english/400.css';
 import '@fontsource/special-elite/400.css';
 import '../styles/site.css';
 import { site, nav } from '../data/site';
-import { visitedSeed, countryByCode } from '../data/countries';
+import { visitedSeed, countryByCode, slugOf } from '../data/countries';
 
 interface Props { title?: string; description?: string; /** Page supplies its own header and footer. */ bare?: boolean; themeColor?: string; /** Show the strip of flags for the countries Dakota has been to. */ flags?: boolean; }
 const { title, description = site.tagline, bare = false, themeColor = '#F0E8D5', flags = false } = Astro.props;
@@ -52,13 +52,13 @@ const person = {
         <div class="flagstrip">
           <div class="flagtrack" style={`animation-duration:${Math.round(beenTo.length * 1.7)}s`}>
             {[0, 1].map((copy) => beenTo.map((c) => (
-              <a href={`/journal/map/?country=${c.code}`} title={c.name} aria-hidden={copy ? 'true' : undefined} tabindex={copy ? -1 : undefined}>
+              <a href={`/journal/${slugOf(c.name)}/`} title={c.name} data-code={c.code} aria-hidden={copy ? 'true' : undefined} tabindex={copy ? -1 : undefined}>
                 <img src={`/flags/${c.code.toLowerCase()}.webp`} alt={copy ? '' : c.name} width="30" height="22" loading="lazy" />
               </a>
             )))}
           </div>
         </div>
-        <a class="beencount type" href="/journal/map/"><span id="been-count">{beenTo.length}</span> countries</a>
+        <a class="beencount type" href="/journal/"><span id="been-count">{beenTo.length}</span> countries</a>
       </div>
     )}
     <hr class="rule" />
@@ -90,6 +90,7 @@ const person = {
     if (data.name) {
       const link = document.querySelector('nav a[href="/journal/"]'); const before = link?.textContent || '';
       if (link) link.textContent = data.name;
+      document.querySelectorAll('[data-journal-name]').forEach((node) => { node.textContent = data.name; });
       if (location.pathname.startsWith('/journal')) {
         const heading = document.querySelector('.page-head h1'); if (heading) heading.textContent = data.name;
         if (before && document.title.includes(before)) document.title = document.title.replace(before, data.name);
@@ -97,10 +98,10 @@ const person = {
     }
     const been = document.getElementById('been'); const track = been?.querySelector<HTMLElement>('.flagtrack'); const list = data.countries;
     if (!been || !track) return;
-    const shown = [...track.querySelectorAll('a:not([aria-hidden])')].map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get('country')).join();
+    const shown = [...track.querySelectorAll('a:not([aria-hidden])')].map((a) => (a as HTMLElement).dataset.code).join();
     if (shown === list.map((c) => c.code).join()) return;
     const flag = (c: { code: string; name: string }, copy: boolean) => {
-      const a = document.createElement('a'); a.href = `/journal/map/?country=${c.code}`; a.title = c.name;
+      const a = document.createElement('a'); a.href = `/journal/${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}/`; a.title = c.name; a.dataset.code = c.code;
       if (copy) { a.setAttribute('aria-hidden', 'true'); a.tabIndex = -1; }
       const img = document.createElement('img'); img.src = `/flags/${c.code.toLowerCase()}.webp`; img.alt = copy ? '' : c.name; img.width = 30; img.height = 22;
       a.append(img); return a;

@@ -1,0 +1,115 @@
+---
+import Base from '../../layouts/Base.astro';
+import '../../styles/journal.css';
+import { journal, filmCards } from '../../data/journal';
+import { allCountries, slugOf } from '../../data/countries';
+export function getStaticPaths() {
+  return allCountries.map((c) => ({ params: { country: slugOf(c.name) }, props: { code: c.code, name: c.name } }));
+}
+const { code, name } = Astro.props;
+const films = await filmCards();
+---
+<Base title={`${name} | ${journal.title}`} description={`Photographs, notes and films from ${name} by Dakota Weik.`}>
+  <article class="jplace" id="place" data-code={code} data-name={name} data-films={JSON.stringify(films)}>
+    <a class="jback" href="/journal/">← <span data-journal-name>{journal.title}</span></a>
+    <header class="jplace-head">
+      <img src={`/flags/${code.toLowerCase()}.webp`} alt="" width="44" height="33" />
+      <h1>{name}</h1>
+    </header>
+    <div id="place-body" aria-live="polite"></div>
+  </article>
+  <dialog id="viewer" class="jviewer"><figure><img id="viewer-img" alt="" /><figcaption id="viewer-cap"></figcaption></figure></dialog>
+</Base>
+
+<script>
+  import { type FilmCard, el, readableDate, photoUrl, headingOf, coverOf, excerpt, loadJournal, filmCard, entryUrl } from '../../scripts/journal-shared';
+  const root = document.getElementById('place')!;
+  const body = document.getElementById('place-body')!;
+  const code = root.dataset.code!, name = root.dataset.name!;
+  const films: FilmCard[] = JSON.parse(root.dataset.films || '[]');
+  const viewer = document.getElementById('viewer') as HTMLDialogElement;
+  const viewerImg = document.getElementById('viewer-img') as HTMLImageElement;
+  const viewerCap = document.getElementById('viewer-cap')!;
+  viewer.addEventListener('click', () => viewer.close());
+  const section = (title: string, ...children: HTMLElement[]) => { const s = el('section', 'jsection'); s.append(el('hr', 'rule'), el('h2', undefined, title), el('hr', 'rule'), ...children); return s; };
+
+  loadJournal().then(({ entries, pages }) => {
+    const page = pages[code];
+    const here = entries.filter((e) => e.country === code);
+    const parts: HTMLElement[] = [];
+
+    if (page?.cover) {
+      const figure = el('figure', 'jplace-cover'); const img = el('img');
+      img.src = photoUrl(page.cover.id); img.width = page.cover.w; img.height = page.cover.h; img.alt = `Photograph from ${name}`;
+      figure.append(img); parts.push(figure);
+    }
+    if (page?.intro) { const intro = el('div', 'jplace-intro'); page.intro.split(/\n{2,}/).forEach((para) => intro.append(el('p', undefined, para))); parts.push(intro); }
+
+    // Places Dakota has listed, joined by the cities named on his entries.
+    const places = new Map<string, string>();
+    (page?.places ?? []).forEach((p) => places.set(p.name, p.when));
+    here.forEach((e) => { if (e.city && !places.has(e.city)) places.set(e.city, ''); });
+    if (page?.visits || places.size) {
+      const facts = el('dl', 'jfacts');
+      if (page?.visits) { facts.append(el('dt', undefined, 'Visits'), el('dd', undefined, page.visits)); }
+      if (places.size) {
+        const dd = el('dd'); const list = el('ul');
+        places.forEach((when, place) => { const li = el('li', undefined, place); if (when) li.append(el('span', undefined, when)); list.append(li); });
+        dd.append(list); facts.append(el('dt', undefined, 'Places'), dd);
+      }
+      parts.push(facts);
+    }
+
+    const photos = here.flatMap((entry) => entry.photos.map((photo) => ({ photo, entry })));
+    if (photos.length) {
+      const gallery = el('div', photos.length === 1 ? 'jgallery one' : 'jgallery');
+      photos.forEach(({ photo, entry }) => {
+        const figure = el('figure'); const button = el('button'); button.type = 'button';
+        const img = el('img'); img.src = photoUrl(photo.id); img.width = photo.w; img.height = photo.h; img.loading = 'lazy'; img.decoding = 'async';
+        img.alt = photo.caption || `Photograph from ${entry.place || name}`;
+        button.setAttribute('aria-label', `Enlarge photograph${photo.caption ? `: ${photo.caption}` : ''}`);
+        const line = [photo.caption, [entry.city, readableDate(entry.date)].filter(Boolean).join(', ')].filter(Boolean);
+        button.addEventListener('click', () => { viewerImg.src = img.src; viewerImg.alt = img.alt; viewerCap.textContent = line.join(' · '); viewer.showModal(); });
+        button.append(img); figure.append(button);
+        if (photo.caption) figure.append(el('figcaption', undefined, photo.caption));
+        gallery.append(figure);
+      });
+      parts.push(section('Photographs', gallery));
+    }
+
+    const pieces = here.filter((e) => e.title);
+    if (pieces.length) {
+      const list = el('div', 'jlist');
+      pieces.forEach((entry) => {
+        const cover = coverOf(entry);
+        const a = el('a', `jcard${cover ? '' : ' text'}`); a.href = entryUrl(entry.id);
+        if (cover) { const frame = el('span', 'cover'); const img = el('img'); img.src = photoUrl(cover.id); img.alt = ''; img.loading = 'lazy'; frame.append(img); a.append(frame); }
+        a.append(el('h3', undefined, headingOf(entry)));
+        const when = [entry.city, readableDate(entry.date)].filter(Boolean).join(' · ');
+        if (when) a.append(el('span', 'when', when));
+        if (entry.story) a.append(el('p', 'excerpt', excerpt(entry.story, 30)));
+        list.append(a);
+      });
+      parts.push(section('Journal', list));
+    }
+
+    const notes = here.filter((e) => !e.title && e.story);
+    if (notes.length) {
+      const list = el('div', 'jnotes');
+      notes.forEach((entry) => {
+        const note = el('article', 'jnote');
+        const when = [readableDate(entry.date), entry.city].filter(Boolean).join(' · ');
+        if (when) note.append(el('p', 'jlabel', when));
+        entry.story.split(/\n{2,}/).forEach((para) => note.append(el('p', undefined, para)));
+        list.append(note);
+      });
+      parts.push(section('Field notes', list));
+    }
+
+    const ids = new Set([...(page?.films ?? []), ...here.flatMap((e) => e.films), ...films.filter((f) => f.country === code).map((f) => f.id)]);
+    const shown = films.filter((f) => ids.has(f.id));
+    if (shown.length) { const grid = el('div', 'jfilms'); shown.forEach((film) => grid.append(filmCard(film))); parts.push(section('Films', grid)); }
+
+    body.replaceChildren(...parts);
+  }).catch(() => { /* the page keeps its name and flag */ });
+</script>

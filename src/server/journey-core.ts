@@ -23,7 +23,9 @@ export interface ProjectEdit {
   title: string; category: string; line: string; description: string; role: string; link: string; linkLabel: string;
   socials: Array<{ label: string; url: string }>; video: string; cover: Photo | null; photos: Photo[]; comingSoon: boolean;
 }
-export interface Settings { journalName?: string; projects?: Record<string, ProjectEdit>; }
+/** What Dakota has added to one country's page. Every part is optional. */
+export interface CountryPage { intro: string; cover: Photo | null; visits: string; places: Array<{ name: string; when: string }>; films: string[]; }
+export interface Settings { journalName?: string; projects?: Record<string, ProjectEdit>; countries?: Record<string, CountryPage>; }
 
 export interface JourneyStore {
   /** Site settings Dakota has saved: the section name and his project edits. Null until he saves any. */
@@ -112,7 +114,7 @@ export async function handleJourney(req: Request, store: JourneyStore, password:
   // Public reads
   // Visitors receive published entries only. Drafts leave the server solely through the password route below.
   if (method === 'GET' && path === '/api/journey')
-    return json({ entries: sortEntries(await store.getIndex()).filter((e) => e.status === 'published'), countries: await visited(store) });
+    return json({ entries: sortEntries(await store.getIndex()).filter((e) => e.status === 'published'), countries: await visited(store), pages: (await store.getSettings())?.countries ?? {} });
   if (method === 'GET' && path === '/api/journey/countries') return json({ countries: await visited(store) });
   if (method === 'GET' && path === '/api/journey/site') {
     const settings = (await store.getSettings()) ?? {};
@@ -131,7 +133,7 @@ export async function handleJourney(req: Request, store: JourneyStore, password:
   if (method === 'POST' && path === '/api/journey/login') return json({ ok: true });
   if (method === 'GET' && path === '/api/journey/all') {
     const settings = (await store.getSettings()) ?? {};
-    return json({ entries: sortEntries(await store.getIndex()), countries: await visited(store), name: settings.journalName ?? '', projects: settings.projects ?? {} });
+    return json({ entries: sortEntries(await store.getIndex()), countries: await visited(store), name: settings.journalName ?? '', projects: settings.projects ?? {}, pages: settings.countries ?? {} });
   }
 
   if (method === 'PUT' && path === '/api/journey/settings') {
@@ -167,8 +169,19 @@ export async function handleJourney(req: Request, store: JourneyStore, password:
         link: primary, linkLabel: clean(p.linkLabel, 60), socials, video, cover, photos, comingSoon: p.comingSoon === true,
       } };
     }
+    if (body?.country !== undefined) {
+      const c = body.country; const code = clean(c?.code, 2).toUpperCase();
+      if (!countryByCode.has(code)) return json({ error: 'That country is outside the list.' }, 400);
+      const cover = photoList(c.cover ? [c.cover] : [], 1)[0] ?? null;
+      const before = settings.countries?.[code];
+      if (before?.cover && before.cover.id !== cover?.id) await store.deletePhoto(before.cover.id);
+      const places = (Array.isArray(c.places) ? c.places : []).slice(0, 80)
+        .map((p: any) => ({ name: clean(p?.name, 120), when: clean(p?.when, 120) })).filter((p: { name: string }) => p.name);
+      const films = Array.isArray(c.films) ? [...new Set(c.films.map((f: unknown) => String(f)))].filter((f) => FILM_ID.test(f as string)).slice(0, 24) as string[] : [];
+      settings.countries = { ...(settings.countries ?? {}), [code]: { intro: clean(c.intro, 6000), cover, visits: clean(c.visits, 200), places, films } };
+    }
     await store.setSettings(settings);
-    return json({ name: settings.journalName ?? '', projects: settings.projects ?? {} });
+    return json({ name: settings.journalName ?? '', projects: settings.projects ?? {}, pages: settings.countries ?? {} });
   }
 
   if (method === 'PUT' && path === '/api/journey/countries') {
@@ -209,7 +222,6 @@ export async function handleJourney(req: Request, store: JourneyStore, password:
       : before?.photos ?? [];
     const title = clean(body?.title, 160), story = clean(body?.story, 60000);
     if (photos.length === 0 && !story) return json({ error: 'Add a photograph or some writing.' }, 400);
-    if (photos.length === 0 && !title) return json({ error: 'A piece of writing needs a title.' }, 400);
     const country = clean(body?.country ?? before?.country, 2).toUpperCase();
     if (country && !countryByCode.has(country)) return json({ error: 'That country is outside the list.' }, 400);
     const city = clean(body?.city ?? before?.city, 140);

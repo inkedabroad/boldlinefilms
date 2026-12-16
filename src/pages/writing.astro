@@ -8,6 +8,6 @@ import Base from '../layouts/Base.astro';
   <p class="moved"><a href="/journal/">Continue to Along the Way</a></p>
 </Base>
 <script is:inline>
-  (function () { var id = new URLSearchParams(location.search).get('read'); location.replace(id && /^[a-z0-9]+$/.test(id) ? '/journal/?entry=' + id : '/journal/'); })();
+  (function () { var id = new URLSearchParams(location.search).get('read'); location.replace(id && /^[a-z0-9]+$/.test(id) ? '/journal/entries/?entry=' + id : '/journal/entries/'); })();
 </script>
 <style>.moved { text-align: center; margin: 3rem 0; font-family: var(--type); }</style>

@@ -1,0 +1,107 @@
+---
+import Base from '../../layouts/Base.astro';
+import JournalHead from '../../components/JournalHead.astro';
+import '../../styles/journal.css';
+import { journal, filmCards } from '../../data/journal';
+import { allCountries } from '../../data/countries';
+const films = await filmCards();
+---
+<Base title={journal.title} description={journal.description}>
+  <JournalHead view="entries" />
+  <div id="journal" aria-live="polite" data-films={JSON.stringify(films)}></div>
+  <script type="application/json" id="journal-countries" set:html={JSON.stringify(allCountries.map(({ code, name }) => ({ code, name })))} />
+  <dialog id="viewer" class="jviewer"><img id="viewer-img" alt="" /></dialog>
+</Base>
+
+<script>
+  import { type Entry, type FilmCard, type Visited, el, readableDate, photoUrl, headingOf, coverOf, excerpt, loadJournal, filmCard, entryUrl, countryUrl } from '../../scripts/journal-shared';
+  const root = document.getElementById('journal')!;
+  const films: FilmCard[] = JSON.parse(root.dataset.films || '[]');
+  const viewer = document.getElementById('viewer') as HTMLDialogElement;
+  const viewerImg = document.getElementById('viewer-img') as HTMLImageElement;
+  let names = new Map<string, string>();
+  const countryName = (entry: Entry) => names.get(entry.country) ?? '';
+  /** "PHILIPPINES" when the entry has a country, otherwise its place. */
+  const labelOf = (entry: Entry) => countryName(entry) || entry.place;
+
+  function card(entry: Entry, lead: boolean): HTMLAnchorElement {
+    const cover = coverOf(entry);
+    const a = el('a', `jcard${lead ? ' lead' : ''}${cover ? '' : ' text'}`);
+    a.href = entryUrl(entry.id);
+    if (cover) {
+      const frame = el('span', 'cover'); const img = el('img');
+      img.src = photoUrl(cover.id); img.width = cover.w; img.height = cover.h; img.alt = ''; img.loading = lead ? 'eager' : 'lazy'; img.decoding = 'async';
+      frame.append(img); a.append(frame);
+    }
+    const label = labelOf(entry);
+    if (label) a.append(el('p', 'jlabel', label));
+    a.append(el('h2', undefined, headingOf(entry)));
+    const when = [entry.country ? entry.city : '', readableDate(entry.date)].filter(Boolean).join(' · ');
+    if (when) a.append(el('span', 'when', when));
+    if (entry.story) a.append(el('p', 'excerpt', excerpt(entry.story, lead ? 60 : 34)));
+    return a;
+  }
+
+  function renderList(entries: Entry[]) {
+    if (entries.length === 0) { root.replaceChildren(); return; }
+    const list = el('div', 'jlist');
+    entries.forEach((entry, i) => list.append(card(entry, i === 0 && entries.length > 2)));
+    root.replaceChildren(list);
+  }
+
+  function renderEntry(entry: Entry) {
+    document.title = `${headingOf(entry)} | Dakota Weik`;
+    const back = el('a', 'jback', '← By date'); back.href = '/journal/entries/';
+    const article = el('article', 'jread');
+    const head = el('header');
+    const label = labelOf(entry);
+    if (label) {
+      const p = el('p', 'jlabel');
+      if (entry.country) { const link = el('a', undefined, label); link.href = countryUrl(label); link.style.textDecoration = 'none'; p.append(link); } else p.textContent = label;
+      head.append(p);
+    }
+    head.append(el('h2', 'headline', headingOf(entry)));
+    const line = [entry.country ? entry.city : '', readableDate(entry.date)].filter(Boolean).join(' · ');
+    if (line) head.append(el('p', 'dateline', line));
+    article.append(head);
+    if (entry.story) {
+      const body = el('div', 'body');
+      entry.story.split(/\n{2,}/).forEach((para) => body.append(el('p', undefined, para)));
+      article.append(body);
+    }
+    if (entry.photos.length) {
+      const prints = el('div', 'jprints');
+      entry.photos.forEach((photo) => {
+        const figure = el('figure', 'jprint'); const button = el('button'); button.type = 'button';
+        const img = el('img'); img.src = photoUrl(photo.id); img.width = photo.w; img.height = photo.h; img.loading = 'lazy'; img.decoding = 'async';
+        img.alt = photo.caption || (entry.place ? `Photograph from ${entry.place}` : 'Photograph');
+        button.setAttribute('aria-label', `Enlarge photograph${photo.caption ? `: ${photo.caption}` : ''}`);
+        button.append(img); figure.append(button);
+        button.addEventListener('click', () => { viewerImg.src = img.src; viewerImg.alt = img.alt; viewer.showModal(); });
+        if (photo.caption) figure.append(el('figcaption', undefined, photo.caption));
+        prints.append(figure);
+      });
+      article.append(prints);
+    }
+    const linked = entry.films.map((id) => films.find((f) => f.id === id)).filter(Boolean) as FilmCard[];
+    if (linked.length) {
+      const section = el('section', 'jsection');
+      const grid = el('div', 'jfilms'); linked.forEach((film) => grid.append(filmCard(film)));
+      const r1 = el('hr', 'rule'), r2 = el('hr', 'rule');
+      section.append(r1, el('h3', undefined, linked.length === 1 ? 'The Film' : 'The Films'), r2, grid);
+      article.append(section);
+    }
+    root.replaceChildren(back, article);
+  }
+
+  viewer.addEventListener('click', () => viewer.close());
+  loadJournal().then(({ entries, countries }) => {
+    names = new Map(countries.map((c: Visited) => [c.code, c.name]));
+    // Entries can name a country that sits outside the visited list, so every country name is fetched from the page data too.
+    const all: Array<{ code: string; name: string }> = JSON.parse(document.getElementById('journal-countries')?.textContent || '[]');
+    all.forEach((c) => { if (!names.has(c.code)) names.set(c.code, c.name); });
+    const wanted = new URLSearchParams(location.search).get('entry');
+    const entry = wanted ? entries.find((e) => e.id === wanted) : undefined;
+    if (entry) renderEntry(entry); else renderList(entries);
+  }).catch(() => renderList([]));
+</script>

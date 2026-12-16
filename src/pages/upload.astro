@@ -18,7 +18,7 @@ import { projects } from '../data/projects';
   <div id="studio" hidden>
     <form id="entry" class="panel">
       <h2 id="entry-title">New entry</h2>
-      <label>Title<input id="title" maxlength="160" /></label>
+      <label>Title, or leave empty for a short note<input id="title" maxlength="160" /></label>
       <label>Date<input id="date" type="date" /></label>
       <label>Country
         <select id="country">
@@ -60,6 +60,24 @@ import { projects } from '../data/projects';
       <p class="status" id="country-status" role="status" hidden></p>
       <ul id="visited" class="chips"></ul>
     </section>
+
+    <form class="panel" id="country-page">
+      <h2>Country pages</h2>
+      <label>Country<select id="c-code"></select></label>
+      <label>Introduction<textarea id="c-intro" rows="5" maxlength="6000"></textarea></label>
+      <label>Visits<input id="c-visits" maxlength="200" /></label>
+      <label>Places, one per line. Add the dates after a comma<textarea id="c-places" rows="4"></textarea></label>
+      <details class="films">
+        <summary>Films from this country</summary>
+        <div class="checks">
+          {journalFilms.map((film) => <label class="check"><input type="checkbox" name="cfilm" value={film.id} /> {film.title}</label>)}
+        </div>
+      </details>
+      <label class="pick">Cover photograph<input id="c-cover-file" type="file" accept="image/*" /></label>
+      <ul id="c-cover" class="thumbs"></ul>
+      <p class="status" id="cpage-status" role="status" hidden></p>
+      <div class="row"><button type="submit" class="button" id="save-country">Save country page</button></div>
+    </form>
 
     <form class="panel" id="project" data-projects={JSON.stringify(projects)}>
       <h2>Projects</h2>
@@ -217,7 +235,7 @@ import { projects } from '../data/projects';
   async function saveVisited(codes: string[], done: string) {
     const res = await api('/countries', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ codes }) });
     if (!res.ok) return say('country-status', (await res.json().catch(() => ({}))).error || 'That could not be saved. Try again.', true);
-    visited = (await res.json()).countries; drawVisited(); say('country-status', `${done} The map and the flags now show ${visited.length}.`);
+    visited = (await res.json()).countries; drawVisited(); fillCountryList(); say('country-status', `${done} The map and the flags now show ${visited.length}.`);
   }
   $('add').addEventListener('click', () => {
     const select = $('add-country') as HTMLSelectElement; const code = select.value;
@@ -234,6 +252,7 @@ import { projects } from '../data/projects';
     visited = data.countries; drawEntries(data.entries); drawVisited();
     ($('journal-name') as HTMLInputElement).value = data.name || '';
     projectEdits = data.projects || {}; fillProject();
+    countryPages = data.pages || {}; fillCountryList();
   }
 
   async function unlock(candidate: string): Promise<boolean> {
@@ -259,7 +278,6 @@ import { projects } from '../data/projects';
     const status = ((event as SubmitEvent).submitter as HTMLElement | null)?.dataset.status === 'draft' ? 'draft' : 'published';
     const title = ($('title') as HTMLInputElement).value.trim(), story = ($('story') as HTMLTextAreaElement).value.trim();
     if (draft.length === 0 && !story) return say('entry-status', 'Add a photograph or some writing.', true);
-    if (draft.length === 0 && !title) return say('entry-status', 'A piece of writing needs a title.', true);
     const buttons = [$('publish'), $('draft')] as HTMLButtonElement[]; buttons.forEach((b) => { b.disabled = true; });
     try {
       for (let i = 0; i < draft.length; i++) {
@@ -345,6 +363,51 @@ import { projects } from '../data/projects';
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Saving failed.');
       projectEdits = (await res.json()).projects; drawProjectPhotos(); say('project-status', 'Saved. It is live on the Projects page.');
     } catch (error) { say('project-status', `${(error as Error).message} Everything you entered is still here.`, true); } finally { button.disabled = false; }
+  });
+
+  // Country pages
+  interface CountryPage { intro: string; cover: Photo | null; visits: string; places: Array<{ name: string; when: string }>; films: string[]; }
+  let countryPages: Record<string, CountryPage> = {};
+  let cCover: Pending | null = null;
+  const countryFilms = () => [...document.querySelectorAll<HTMLInputElement>('input[name=cfilm]')];
+  function drawCountryCover() {
+    const list = $('c-cover'); list.replaceChildren();
+    if (!cCover) return;
+    const li = document.createElement('li'); const img = document.createElement('img'); img.src = cCover.url; img.alt = '';
+    const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Remove'; button.addEventListener('click', () => { cCover = null; drawCountryCover(); });
+    li.append(img, button); list.append(li);
+  }
+  function fillCountry() {
+    const page = countryPages[($('c-code') as HTMLSelectElement).value];
+    field('c-intro').value = page?.intro ?? ''; field('c-visits').value = page?.visits ?? '';
+    field('c-places').value = (page?.places ?? []).map((p) => (p.when ? `${p.name}, ${p.when}` : p.name)).join('\n');
+    countryFilms().forEach((box) => { box.checked = page?.films.includes(box.value) ?? false; });
+    cCover = page?.cover ? pending(page.cover) : null; drawCountryCover(); say('cpage-status', '');
+  }
+  function fillCountryList() {
+    const select = $('c-code') as HTMLSelectElement; const keep = select.value;
+    select.replaceChildren(...visited.map((c) => { const option = document.createElement('option'); option.value = c.code; option.textContent = c.name; return option; }));
+    if (visited.some((c) => c.code === keep)) select.value = keep;
+    fillCountry();
+  }
+  $('c-code').addEventListener('change', fillCountry);
+  $('c-cover-file').addEventListener('change', () => { const input = field('c-cover-file'); const file = input.files?.[0]; if (file) cCover = { file, url: URL.createObjectURL(file) }; input.value = ''; drawCountryCover(); });
+  $('country-page').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const code = ($('c-code') as HTMLSelectElement).value;
+    if (!code) return say('cpage-status', 'Add a country to your list first.', true);
+    const button = $('save-country') as HTMLButtonElement; button.disabled = true;
+    try {
+      say('cpage-status', 'Saving');
+      const cover = cCover ? await sendPhoto(cCover) : null;
+      // Each line is a place, with its dates after the first comma.
+      const places = field('c-places').value.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => { const at = line.indexOf(','); return at < 0 ? { name: line, when: '' } : { name: line.slice(0, at).trim(), when: line.slice(at + 1).trim() }; });
+      const res = await api('/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ country: {
+        code, intro: field('c-intro').value, visits: field('c-visits').value, places, cover, films: countryFilms().filter((box) => box.checked).map((box) => box.value),
+      } }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Saving failed.');
+      countryPages = (await res.json()).pages; drawCountryCover(); say('cpage-status', 'Saved. It is live on that country\'s page.');
+    } catch (error) { say('cpage-status', `${(error as Error).message} Everything you entered is still here.`, true); } finally { button.disabled = false; }
   });
 
   $('save-name').addEventListener('click', async () => {

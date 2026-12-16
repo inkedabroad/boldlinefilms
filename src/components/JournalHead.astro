@@ -1,17 +1,17 @@
 ---
 import PageHead from './PageHead.astro';
 import { journal } from '../data/journal';
-interface Props { view: 'journal' | 'map'; }
+interface Props { view: 'world' | 'entries'; }
 const { view } = Astro.props;
 ---
 <PageHead title={journal.title}><p>{journal.description}</p></PageHead>
 <nav class="views" aria-label="Ways to explore the Journal">
-  <a href="/journal/" aria-current={view === 'journal' ? 'page' : undefined}>Journal</a>
-  <a href="/journal/map/" aria-current={view === 'map' ? 'page' : undefined}>World Map</a>
+  <a href="/journal/" aria-current={view === 'world' ? 'page' : undefined}>By place</a>
+  <a href="/journal/entries/" aria-current={view === 'entries' ? 'page' : undefined}>By date</a>
 </nav>
 <style>
   .views { display: flex; justify-content: center; gap: 0; margin: 0 auto clamp(1.6rem, 4vw, 2.6rem); width: max-content; max-width: 100%; border: 1px solid var(--ink); border-radius: 999px; overflow: hidden; background: var(--paper-2); }
-  .views a { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: .2rem clamp(1.2rem, 5vw, 2rem) 0; font-family: var(--type); font-size: .92rem; letter-spacing: .12em; text-transform: uppercase; text-decoration: none; }
+  .views a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .2rem clamp(1rem, 4vw, 1.6rem) 0; font-family: var(--type); font-size: .82rem; letter-spacing: .12em; text-transform: uppercase; text-decoration: none; }
   .views a[aria-current='page'] { background: var(--ink); color: var(--paper-2); }
   .views a:not([aria-current]):hover { color: var(--red); }
 </style>
