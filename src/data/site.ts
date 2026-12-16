@@ -5,7 +5,7 @@ export const site = {
   studio: 'Inked Abroad',
   city: 'Philadelphia, Pennsylvania',
   email: 'info@inkedabroad.com',
-  tagline: 'Documenting the tattoo world through cinematic storytelling.',
+  tagline: 'A wandering obsession with tattooing',
   url: 'https://inkedabroadfilm.com',
 } as const;
 
