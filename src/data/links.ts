@@ -12,6 +12,7 @@ export const artistBox = {
 
 export const drPickles = { code: 'INKEDABROAD', href: 'https://drpickles.com/en-us?sca_ref=10916654.6E7I9MqFnhlG0VLD' } as const;
 export const ezTattoo = { href: 'https://eztattoosupply.com/inkedabroad' } as const;
+export const murostar = { code: 'INKEDABROAD', href: 'https://www.murostar.com/?wsa=inkedabroad' } as const;
 
 /** Shelf order and titles from the Halls page. `film` is the id in films.ts. */
 export const shelf = [

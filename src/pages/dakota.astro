@@ -6,7 +6,8 @@ import portrait from '../assets/photos/dakota.jpg';
 import boxImage from '../assets/links/artist-box.webp';
 import picklesLogo from '../assets/links/dr-pickles-logo.webp';
 import ezLogo from '../assets/links/ez-tattoo-logo.webp';
-import { socials, artistBox, drPickles, ezTattoo, shelf, cards } from '../data/links';
+import muroLogo from '../assets/links/murostar-logo.png';
+import { socials, artistBox, drPickles, ezTattoo, murostar, shelf, cards } from '../data/links';
 import { lifeBeyondInk, conventions, posterOf } from '../data/films';
 import { site } from '../data/site';
 
@@ -75,72 +76,80 @@ const outside = (href: string) => href.startsWith('http');
       <hr class="rule" />
       <h2 id="partners-title">PARTNER CODES</h2>
       <hr class="rule" />
-      <div class="passes">
-        <button type="button" class="pass" id="pickles" data-code={drPickles.code} data-href={drPickles.href} aria-label="Dr Pickles. 10% off your order. Copy code and open shop in a new tab">
+      <div class="passes" role="region" aria-label="Partner discounts. Swipe to explore" tabindex="0">
+        <button type="button" class="pass copy" data-code={drPickles.code} data-href={drPickles.href} aria-label="Dr Pickles. 10% off your order. Copy code and open shop in a new tab">
           <Image class="art" src={picklesLogo} alt="" width={520} height={425} loading="lazy" />
           <span class="name">DR PICKLES</span><span class="kind">Tattoo aftercare</span><span class="offer">10% off your order</span>
-          <span class="chip code" id="pickles-chip">{drPickles.code}</span>
+          <span class="chip code">{drPickles.code}</span>
+        </button>
+        <button type="button" class="pass copy" data-code={murostar.code} data-href={murostar.href} aria-label="Murostar. 10% off your first order. Copy code and open shop in a new tab">
+          <Image class="art" src={muroLogo} alt="" width={520} height={285} loading="lazy" />
+          <span class="name">MUROSTAR</span><span class="kind">Tattoo supplies</span><span class="offer">10% off your first order</span>
+          <span class="chip code">{murostar.code}</span>
         </button>
         <a href={ezTattoo.href} target="_blank" rel="sponsored noopener noreferrer" class="pass" aria-label="EZ Tattoo. 10% off tattoo machines. Opens the shop in a new tab">
           <Image class="art" src={ezLogo} alt="" width={500} height={213} loading="lazy" />
           <span class="name">EZ TATTOO</span><span class="kind">Tattoo machines</span><span class="offer">10% off</span><span class="chip">Shop</span>
         </a>
       </div>
+      <p class="hint">Swipe the discounts. Tap a code to copy it and open the shop.</p>
     </section>
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
 </Base>
 
 <script>
-  // Dr Pickles tile: copy the code, show the message for two seconds, then open the shop.
-  const tile = document.getElementById('pickles') as HTMLButtonElement;
-  const chip = document.getElementById('pickles-chip') as HTMLElement;
+  // Code tiles: copy the code, show the message for two seconds, then open the shop.
   const toast = document.getElementById('toast') as HTMLElement;
-  const code = tile.dataset.code!;
-  const shop = tile.dataset.href!;
   let busy = false;
 
-  function legacyCopy(value: string): boolean {
+  function legacyCopy(value: string, back: HTMLElement): boolean {
     const area = document.createElement('textarea');
     area.value = value; area.readOnly = true;
     area.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:18px';
     document.body.appendChild(area);
     let ok = false;
     try { area.focus(); area.select(); area.setSelectionRange(0, value.length); ok = document.execCommand('copy'); } catch { ok = false; }
-    area.remove(); tile.focus({ preventScroll: true });
+    area.remove(); back.focus({ preventScroll: true });
     return ok;
   }
 
-  function finish(copied: boolean, tab: Window | null) {
-    const blocked = !tab || tab.closed;
-    const result = copied ? `Code ${code} copied` : `Could not copy. Use code ${code} at checkout.`;
-    toast.textContent = blocked ? `${result} Popup blocked. Opening shop in this tab.` : result;
-    toast.classList.add('on');
-    if (copied) { chip.textContent = 'Copied'; chip.classList.add('copied'); }
-    setTimeout(() => {
-      toast.textContent = ''; toast.classList.remove('on'); chip.textContent = code; chip.classList.remove('copied');
-      busy = false; tile.removeAttribute('aria-busy');
-      if (tab && !tab.closed) { try { tab.location.replace(shop); return; } catch { tab.close(); } }
-      window.location.assign(shop);
-    }, 2000);
-  }
+  document.querySelectorAll<HTMLButtonElement>('.pass.copy').forEach((tile) => {
+    const chip = tile.querySelector('.chip') as HTMLElement;
+    const code = tile.dataset.code!;
+    const shop = tile.dataset.href!;
 
-  tile.addEventListener('click', () => {
-    if (busy) return;
-    busy = true; tile.setAttribute('aria-busy', 'true');
-    // Copy while this page still has focus, then reserve the tab during the same tap so phones allow it.
-    const copied = legacyCopy(code);
-    let pending: Promise<boolean> | null = null;
-    if (!copied && navigator.clipboard?.writeText) {
-      try { pending = navigator.clipboard.writeText(code).then(() => true, () => false); } catch { /* shop stays reachable */ }
+    function finish(copied: boolean, tab: Window | null) {
+      const blocked = !tab || tab.closed;
+      const result = copied ? `Code ${code} copied` : `Could not copy. Use code ${code} at checkout.`;
+      toast.textContent = blocked ? `${result} Popup blocked. Opening shop in this tab.` : result;
+      toast.classList.add('on');
+      if (copied) { chip.textContent = 'Copied'; chip.classList.add('copied'); }
+      setTimeout(() => {
+        toast.textContent = ''; toast.classList.remove('on'); chip.textContent = code; chip.classList.remove('copied');
+        busy = false; tile.removeAttribute('aria-busy');
+        if (tab && !tab.closed) { try { tab.location.replace(shop); return; } catch { tab.close(); } }
+        window.location.assign(shop);
+      }, 2000);
     }
-    let tab: Window | null = null;
-    try {
-      tab = window.open('about:blank', '_blank');
-      if (tab) { tab.opener = null; tab.document.title = 'Opening shop'; tab.document.documentElement.style.background = '#F0E8D5'; }
-    } catch { tab?.close(); tab = null; }
-    if (copied) finish(true, tab);
-    else if (pending) void pending.then((ok) => finish(ok, tab));
-    else finish(false, tab);
+
+    tile.addEventListener('click', () => {
+      if (busy) return;
+      busy = true; tile.setAttribute('aria-busy', 'true');
+      // Copy while this page still has focus, then reserve the tab during the same tap so phones allow it.
+      const copied = legacyCopy(code, tile);
+      let pending: Promise<boolean> | null = null;
+      if (!copied && navigator.clipboard?.writeText) {
+        try { pending = navigator.clipboard.writeText(code).then(() => true, () => false); } catch { /* shop stays reachable */ }
+      }
+      let tab: Window | null = null;
+      try {
+        tab = window.open('about:blank', '_blank');
+        if (tab) { tab.opener = null; tab.document.title = 'Opening shop'; tab.document.documentElement.style.background = '#F0E8D5'; }
+      } catch { tab?.close(); tab = null; }
+      if (copied) finish(true, tab);
+      else if (pending) void pending.then((ok) => finish(ok, tab));
+      else finish(false, tab);
+    });
   });
 </script>

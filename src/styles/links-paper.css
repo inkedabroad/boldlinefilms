@@ -36,7 +36,10 @@
 .links .go { margin-top: .7rem; display: inline-flex; align-items: center; min-height: 48px; padding: 0 1.6rem; border-radius: 999px; background: var(--red); color: #fffdf6; font-family: var(--type); font-size: .9rem; letter-spacing: .1em; text-transform: uppercase; }
 .links .box:hover .go, .links .box:focus-visible .go { background: var(--ink); }
 
-.links .passes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; margin-top: 1.2rem; }
+.links .passes { display: flex; gap: .8rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: 1.2rem clamp(1rem, 5vw, 1.4rem) .6rem; margin: 0 calc(-1 * clamp(1rem, 5vw, 1.4rem)); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.links .passes::-webkit-scrollbar { display: none; }
+.links .passes:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.links .passes .pass { flex: 0 0 min(62%, 250px); scroll-snap-align: center; }
 .links .pass { display: grid; gap: .25rem; justify-items: center; align-content: start; padding: .9rem .7rem 1rem; background: var(--paper-2); border: 1px solid var(--ink); border-radius: 14px; color: var(--ink); text-decoration: none; font: inherit; cursor: pointer; box-shadow: 3px 3px 0 var(--ink); }
 .links .pass .art { width: 100%; height: 92px; object-fit: contain; background: #fff; border-radius: 8px; padding: 8px; margin-bottom: .5rem; }
 .links .pass .name { font-family: var(--display); font-weight: 800; font-size: 1.08rem; letter-spacing: .06em; }
