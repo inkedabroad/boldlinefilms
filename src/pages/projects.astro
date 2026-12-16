@@ -179,7 +179,7 @@ const posters = (await Promise.all(shelf.map(async (entry) => {
   .ptext { display: grid; gap: .7rem; text-align: center; justify-items: center; }
   .ptext h2 { font-family: var(--display); font-weight: 800; font-size: clamp(2rem, 6vw, 3rem); line-height: 1.04; margin: 0; }
   .ptext .pline { font-size: clamp(1.16rem, 2.2vw, 1.35rem); color: var(--ink); }
-  .pbody { font-size: 1.14rem; line-height: 1.65; margin: 0; white-space: pre-line; text-align: left; justify-self: stretch; }
+  .pbody { font-size: 1.16rem; line-height: 1.65; margin: 0 auto; white-space: pre-line; text-align: center; max-width: 36rem; }
   .prole { margin: .3rem 0 0; padding-top: .9rem; border-top: 1px solid var(--ink); font-family: var(--type); font-size: .9rem; letter-spacing: .1em; line-height: 1.6; text-transform: uppercase; color: var(--red); justify-self: stretch; }
   .pvideo { position: relative; aspect-ratio: 16 / 9; background: var(--ink); border: 1px solid var(--ink); }
   .pvideo iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
