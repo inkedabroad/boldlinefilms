@@ -1,7 +1,7 @@
 /** Site wide facts. One source of truth for every page. */
 export const site = {
   name: 'Dakota Weik',
-  roles: ['Ethnographer', 'Filmmaker'],
+  roles: ['Tattoo Ethnographer', 'Filmmaker'],
   studio: 'Inked Abroad',
   city: 'Philadelphia, Pennsylvania',
   email: 'info@inkedabroad.com',

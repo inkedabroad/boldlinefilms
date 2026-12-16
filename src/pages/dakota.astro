@@ -23,7 +23,7 @@ const outside = (href: string) => href.startsWith('http');
   <div class="links">
     <header class="links-head">
       <h1>{site.name}</h1>
-      <p class="roles">Tattoo Ethnographer / Filmmaker</p>
+      <p class="roles">{site.roles.join(' / ')}</p>
       <hr class="rule" />
       {countries.length > 0 && (
         <div class="ticker" role="group" aria-label={`Countries Dakota has worked in: ${countries.join(', ')}`}>
