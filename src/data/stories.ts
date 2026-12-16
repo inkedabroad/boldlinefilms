@@ -12,6 +12,14 @@ export const series = {
     'The meaningful ones. The hilarious ones. The questionable ones.',
     'Whatever your story is, I’d love to hear it.',
   ],
+  /** The series description from Dakota's brief. */
+  about: [
+    'An ongoing short form series following Dakota Weik as he sits down with people around the world to discover the stories behind their tattoos.',
+    'From extraordinary works of art to questionable decisions, heartfelt memories and ridiculous stories, each conversation offers a glimpse into the person wearing the tattoo.',
+    'Through honest conversations, humor and genuine human connection, the series explores who we are, where we come from and why we choose to mark ourselves.',
+    'Different people. Different places. Connected through tattooing.',
+  ],
+  short: 'Sitting down with people around the world to hear the good, the bad and the ridiculous stories behind their tattoos.',
   city: { label: 'First city', name: 'Philadelphia, USA', target: 15 },
   elsewhere: { title: 'Not in Philadelphia?', line: 'Submit your story from anywhere in the world. I may be coming to your city next.' },
   button: 'Share your tattoo story',

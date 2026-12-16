@@ -24,6 +24,11 @@ import { site } from '../../data/site';
     <p><a class="button" href="#apply">{series.button}</a></p>
   </section>
 
+  <section class="about" aria-labelledby="about-h">
+    <h2 id="about-h">About the series</h2>
+    {series.about.map((line) => <p>{line}</p>)}
+  </section>
+
   <form id="apply" class="apply" novalidate data-email={site.email}>
     <h2>{series.button}</h2>
     <p class="trap" aria-hidden="true"><label>Leave this empty <input name="company_site" tabindex="-1" autocomplete="off" /></label></p>
@@ -183,6 +188,10 @@ import { site } from '../../data/site';
   .city .label { font-family: var(--type); font-size: .78rem; letter-spacing: .16em; text-transform: uppercase; color: var(--red); }
   .city strong { font-family: var(--display); font-weight: 800; font-size: clamp(1.4rem, 3vw, 1.9rem); line-height: 1.1; }
   .city .count { font-family: var(--type); font-size: .9rem; line-height: 1.45; color: var(--ink-2); }
+  .about { max-width: 760px; margin: 0 auto clamp(2.5rem, 7vw, 4rem); padding: clamp(1.3rem, 4vw, 2.2rem) 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); text-align: center; }
+  .about h2 { font-family: var(--type); font-weight: 400; font-size: .86rem; letter-spacing: .2em; text-transform: uppercase; color: var(--red); margin: 0 0 1.1rem; }
+  .about p { font-size: clamp(1.1rem, 1.6vw, 1.25rem); line-height: 1.6; max-width: 38rem; margin: 0 auto .9rem; }
+  .about p:last-child { margin-bottom: 0; font-style: italic; }
   .apply, .thanks, .privacy { max-width: 760px; margin: 0 auto; scroll-margin-top: 1rem; }
   .apply { display: grid; gap: 1.8rem; padding: clamp(1.3rem, 4vw, 2.6rem); background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; }
   .apply[hidden], .thanks[hidden] { display: none; }

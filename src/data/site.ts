@@ -11,6 +11,7 @@ export const site = {
 
 export const nav = [
   { href: '/projects/', label: 'Projects' },
+  { href: '/tattoo-stories/', label: 'Tattoo Stories' },
   { href: '/writing/', label: 'Writing' },
   { href: '/photos/', label: 'Photos' },
   { href: '/portfolio/', label: 'Portfolio' },
