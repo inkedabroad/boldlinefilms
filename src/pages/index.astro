@@ -19,7 +19,6 @@ const logoOf = (name?: string) => (name ? Object.entries(logos).find(([path]) =>
     </figure>
     <div class="pitch">
       <p class="line">{site.tagline}</p>
-      <a class="more" href="/about/">More about me</a>
     </div>
   </section>
 
@@ -80,8 +79,7 @@ const logoOf = (name?: string) => (name ? Object.entries(logos).find(([path]) =>
   figure { margin: 0; border: 1px solid var(--ink); padding: 8px; background: var(--paper-2); }
   figure :global(img) { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 22%; }
   .line { font-family: var(--display); font-weight: 800; font-size: clamp(2.2rem, 5.2vw, 4.6rem); line-height: 1.02; letter-spacing: -.015em; margin: 0; text-wrap: balance; }
-  .more { display: inline-flex; align-items: center; min-height: 44px; margin-top: clamp(1rem, 2.4vw, 1.6rem); font-family: var(--type); font-size: .95rem; letter-spacing: .1em; text-transform: uppercase; text-decoration: none; border-bottom: 2px solid var(--red); }
-  .more:hover, .onward a:hover { color: var(--red); }
+  .onward a:hover { color: var(--red); }
   @media (max-width: 860px) { .lead { grid-template-columns: minmax(0, 1fr); } .pitch { text-align: center; } }
 
   .block { margin-top: clamp(1rem, 3vw, 2rem); }
