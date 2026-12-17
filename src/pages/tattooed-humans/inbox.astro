@@ -127,7 +127,7 @@ import { series, statuses } from '../../data/stories';
 <script>
   interface Applicant {
     id: string; created: number; status: string; favorite: boolean; notes: string;
-    first: string; last: string; publicName: string; email: string; instagram: string; phone: string; occupation: string; language: string;
+    first: string; last: string; age?: string; publicName: string; email: string; instagram: string; phone: string; occupation: string; language: string;
     city: string; country: string; about: string; tattoo: string; story: string; when: string; artist: string; where: string; extra: string;
     meet: string; meetCity: string; availability: string; travel: string;
     photos: { id: string; w: number; h: number }[]; photoNote: string; uploadOpen: boolean; uploadExpires: number;
@@ -293,7 +293,7 @@ import { series, statuses } from '../../data/stories';
     const yes = (v: string) => (v === 'yes' ? 'Yes' : v === 'no' ? 'No' : '');
     const rows: [string, string][] = [
       ['Email', person.email], ['Phone', person.phone], ['Instagram', person.instagram ? `@${person.instagram}` : ''], ['Public name', person.publicName],
-      ['Occupation', person.occupation], ['Language', person.language], ['About', person.about], ['Tattoo', person.tattoo], ['Story', person.story],
+      ['Age', person.age ?? ''], ['Occupation', person.occupation], ['Language', person.language], ['About', person.about], ['Tattoo', person.tattoo], ['Story', person.story],
       ['When', person.when], ['Where', person.where], ['Tattooed by', person.artist], ['Anything else', person.extra],
       ['Will meet in person', yes(person.meet)], ['Can meet in', person.meetCity], ['Availability', person.availability], ['Will travel locally', yes(person.travel)],
     ];

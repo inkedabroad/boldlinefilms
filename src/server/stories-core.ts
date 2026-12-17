@@ -1,5 +1,5 @@
 /**
- * Tattoo story applications. Anyone can apply; only Dakota, with the HQ password, can read them.
+ * Tattooed Humans applications. Anyone can apply; only Dakota, with the HQ password, can read them.
  * Storage is passed in, so the same code runs on Netlify Blobs in production and in memory in tests.
  */
 export interface Applicant {
@@ -7,6 +7,8 @@ export interface Applicant {
   status: string; favorite: boolean; notes: string;
   first: string; last: string; publicName: string; email: string; instagram: string; phone: string;
   occupation: string; language: string; city: string; country: string;
+  /** Optional, as the person typed it. */
+  age: string;
   about: string; tattoo: string; story: string; when: string; artist: string; where: string; extra: string;
   meet: string; meetCity: string; availability: string; travel: string;
   /** Tattoo photographs sent through the private upload link. */
@@ -46,7 +48,7 @@ const blankSchedule = () => ({ date: '', time: '', place: '', confirmed: false }
 const blankPublished = () => ({ approved: false, name: '', city: '', country: '', date: '', thumb: '', instagram: '', tiktok: '', facebook: '', youtube: '' });
 /** Records saved before photographs and scheduling existed get the new fields filled in. */
 export const complete = (a: Applicant): Applicant => ({
-  ...a, photos: a.photos ?? [], photoNote: a.photoNote ?? '', uploadToken: a.uploadToken ?? '', uploadExpires: a.uploadExpires ?? 0,
+  ...a, age: a.age ?? '', photos: a.photos ?? [], photoNote: a.photoNote ?? '', uploadToken: a.uploadToken ?? '', uploadExpires: a.uploadExpires ?? 0,
   schedule: { ...blankSchedule(), ...(a.schedule ?? {}) }, published: { ...blankPublished(), ...(a.published ?? {}) },
 });
 /** The inbox never needs the upload secret itself, only whether a link is live. */
@@ -72,12 +74,21 @@ async function fingerprint(req: Request, day: string): Promise<string> {
   return [...bytes.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** The form sends one name field. Earlier forms sent first and last separately, and both still work. */
+function splitName(body: Record<string, unknown>): { first: string; last: string } {
+  if (body.name !== undefined) {
+    const parts = clean(body.name, 160).split(/\s+/).filter(Boolean);
+    return { first: (parts[0] ?? '').slice(0, 80), last: parts.slice(1).join(' ').slice(0, 80) };
+  }
+  return { first: clean(body.first, 80), last: clean(body.last, 80) };
+}
+
 /** Checks an application and returns either the clean record or the reason it was refused. */
 export function readApplication(body: Record<string, unknown>): { applicant?: Applicant; error?: string } {
   const now = Date.now();
   const applicant: Applicant = {
     id: newId(), created: now, updated: now, status: 'new', favorite: false, notes: '',
-    first: clean(body.first, 80), last: clean(body.last, 80), publicName: clean(body.publicName, 80),
+    ...splitName(body), publicName: clean(body.publicName, 80), age: clean(body.age, 3).replace(/\D/g, ''),
     email: clean(body.email, 160).toLowerCase(), instagram: clean(body.instagram, 60).replace(/^@+/, ''), phone: clean(body.phone, 40),
     occupation: clean(body.occupation, 120), language: clean(body.language, 60), city: clean(body.city, 120), country: clean(body.country, 80),
     about: clean(body.about, 4000), tattoo: clean(body.tattoo, 600), story: clean(body.story, 8000),
@@ -85,7 +96,7 @@ export function readApplication(body: Record<string, unknown>): { applicant?: Ap
     meet: yesNo(body.meet), meetCity: clean(body.meetCity, 120), availability: clean(body.availability, 600), travel: yesNo(body.travel),
     photos: [], photoNote: '', uploadToken: '', uploadExpires: 0, schedule: blankSchedule(), published: blankPublished(),
   };
-  if (!applicant.first || !applicant.last) return { error: 'Please add your first and last name.' };
+  if (!applicant.first) return { error: 'Please add your name.' };
   if (!EMAIL.test(applicant.email)) return { error: 'Please add a valid email address.' };
   if (!applicant.city || !applicant.country) return { error: 'Please add your city and country.' };
   if (!applicant.story) return { error: 'Please tell the story behind your tattoo.' };
@@ -171,7 +182,7 @@ export async function handleStories(req: Request, store: StoriesStore, password:
     if (['new', 'review'].includes(applicant.status)) applicant.status = 'photos-requested';
     applicant.updated = Date.now();
     await store.put(applicant);
-    return json({ applicant: forInbox(applicant), link: `/tattoo-stories/photos/?k=${applicant.id}.${applicant.uploadToken}`, days: LINK_DAYS });
+    return json({ applicant: forInbox(applicant), link: `/tattooed-humans/photos/?k=${applicant.id}.${applicant.uploadToken}`, days: LINK_DAYS });
   }
   const one = path.match(/^\/api\/stories\/([a-z0-9]+)$/);
   if (one && ID.test(one[1])) {

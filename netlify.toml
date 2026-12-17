@@ -73,14 +73,14 @@
 
 # Private photograph links stay out of search and are never passed on to other sites
 [[headers]]
-  for = "/tattoo-stories/photos/*"
+  for = "/tattooed-humans/photos/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
     Referrer-Policy = "no-referrer"
 
 # The casting inbox stays out of search
 [[headers]]
-  for = "/tattoo-stories/inbox/*"
+  for = "/tattooed-humans/inbox/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
 
@@ -101,3 +101,14 @@
   for = "/upload/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+# The series was renamed Tattooed Humans. Old links, including private photograph links, keep working.
+[[redirects]]
+  from = "/tattoo-stories"
+  to = "/tattooed-humans/"
+  status = 301
+
+[[redirects]]
+  from = "/tattoo-stories/*"
+  to = "/tattooed-humans/:splat"
+  status = 301
