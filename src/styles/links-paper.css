@@ -24,7 +24,7 @@
 .links a.card:hover, .links a.card:focus-visible { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--red); border-color: var(--red); outline: none; }
 .links a.card:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 .links .card.lead { background: var(--ink); color: var(--paper-2); box-shadow: 3px 3px 0 var(--red); }
-.links .card.lead .line { color: #D9CFB8; }
+.links .card.lead .line { color: #D8CCBB; }
 .links .card.pending { box-shadow: none; border-style: dashed; background: transparent; }
 .links .tag { margin-top: .3rem; font-family: var(--type); font-size: .76rem; letter-spacing: .12em; text-transform: uppercase; color: var(--red); }
 
@@ -40,7 +40,7 @@
 .links .box { display: grid; gap: .35rem; justify-items: center; margin-top: 2.4rem; padding: 1.2rem 1.1rem 1.4rem; background: var(--paper-2); border: 1px solid var(--ink); border-radius: 14px; color: var(--ink); text-decoration: none; box-shadow: 3px 3px 0 var(--ink); }
 .links .stage { display: block; width: 100%; border-radius: 10px; overflow: hidden; background: #fff; margin-bottom: .7rem; }
 .links .stage img { display: block; width: 100%; height: auto; }
-.links .go { margin-top: .7rem; display: inline-flex; align-items: center; min-height: 48px; padding: 0 1.6rem; border-radius: 999px; background: var(--red); color: #fffdf6; font-family: var(--type); font-size: .9rem; letter-spacing: .1em; text-transform: uppercase; }
+.links .go { margin-top: .7rem; display: inline-flex; align-items: center; min-height: 48px; padding: 0 1.6rem; border-radius: 999px; background: var(--red); color: #F3ECE2; font-family: var(--type); font-size: .9rem; letter-spacing: .1em; text-transform: uppercase; }
 .links .box:hover .go, .links .box:focus-visible .go { background: var(--ink); }
 
 .links .passes { display: flex; gap: .8rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: 1.2rem clamp(1rem, 5vw, 1.4rem) .6rem; margin: 0 calc(-1 * clamp(1rem, 5vw, 1.4rem)); scrollbar-width: none; -webkit-overflow-scrolling: touch; }

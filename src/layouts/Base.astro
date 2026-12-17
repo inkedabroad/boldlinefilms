@@ -10,7 +10,7 @@ import { site, nav } from '../data/site';
 import { visitedSeed, countryByCode, slugOf } from '../data/countries';
 
 interface Props { title?: string; description?: string; /** Page supplies its own header and footer. */ bare?: boolean; themeColor?: string; /** Show the strip of flags for the countries Dakota has been to. */ flags?: boolean; }
-const { title, description = site.tagline, bare = false, themeColor = '#F0E8D5', flags = false } = Astro.props;
+const { title, description = site.tagline, bare = false, themeColor = '#DFD3C3', flags = false } = Astro.props;
 const beenTo = visitedSeed.map((code) => countryByCode.get(code)!).sort((a, b) => a.name.localeCompare(b.name));
 const fullTitle = title ? `${title} | ${site.name}` : `${site.name} | ${site.roles.join(' and ')}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);

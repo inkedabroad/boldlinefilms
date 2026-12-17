@@ -209,15 +209,15 @@ body:has(.dakotaLinkPage) .pageTransitionWrapFabSafe { padding-bottom: 0 !import
 
 /* December 2026, Dakota's request: the main link cards become cream buttons so they read clearly on the black page.
    Each logo keeps its dark tile, since the artwork was drawn for a dark ground. */
-.dakotaLinkPage { --dakota-cream: #F3EAD6; --dakota-ink: #1F1C17; }
+.dakotaLinkPage { --dakota-cream: #EAE1D3; --dakota-ink: #2A2420; }
 .dakotaLinkPage .dakotaMainCard,
 .dakotaLinkPage .dakotaMainCardFeatured,
 .dakotaLinkPage .dakotaWorkCard { background: var(--dakota-cream); border: 1px solid var(--dakota-cream); box-shadow: 0 6px 22px rgba(0,0,0,.55); }
 .dakotaLinkPage .dakotaMainCard strong { color: var(--dakota-ink); text-shadow: none; font-weight: 700; }
 .dakotaLinkPage .dakotaMainCard small,
 .dakotaLinkPage .dakotaLogoCard small,
-.dakotaLinkPage .dakotaCardPending small { color: #4E473B; font-weight: 400; }
-.dakotaLinkPage .dakotaCardCredit { color: #7A2E22; }
+.dakotaLinkPage .dakotaCardPending small { color: #5C4F45; font-weight: 400; }
+.dakotaLinkPage .dakotaCardCredit { color: #8B2A22; }
 .dakotaLinkPage .dakotaMainCard .dakotaBrandLogo,
 .dakotaLinkPage .dakotaMainCard .dakotaTitleArt { box-sizing: border-box; padding: 8px; border-radius: 14px; background: #000; object-fit: contain; mix-blend-mode: normal; }
 .dakotaLinkPage .dakotaWorkCard { border: 2px solid var(--dakota-gold); }

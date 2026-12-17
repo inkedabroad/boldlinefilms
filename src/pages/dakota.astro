@@ -170,7 +170,7 @@ const outside = (href: string) => href.startsWith('http');
       let tab: Window | null = null;
       try {
         tab = window.open('about:blank', '_blank');
-        if (tab) { tab.opener = null; tab.document.title = 'Opening shop'; tab.document.documentElement.style.background = '#F0E8D5'; }
+        if (tab) { tab.opener = null; tab.document.title = 'Opening shop'; tab.document.documentElement.style.background = '#DFD3C3'; }
       } catch { tab?.close(); tab = null; }
       if (copied) finish(true, tab);
       else if (pending) void pending.then((ok) => finish(ok, tab));

@@ -1,11 +1,11 @@
 /* Public site. Paper, ink and type tokens live here and nowhere else. */
 :root {
-  --paper: #F0E8D5;
-  --paper-2: #F8F3E6;
-  --ink: #1F1C17;
-  --ink-2: #4E473B;
-  --red: #7A2E22;
-  --rule: #1F1C17;
+  --paper: #DFD3C3;
+  --paper-2: #EAE1D3;
+  --ink: #2A2420;
+  --ink-2: #5C4F45;
+  --red: #8B2A22;
+  --rule: #2A2420;
   --display: 'Alegreya', Georgia, serif;
   --body: 'Alegreya', Georgia, serif;
   --plate: 'IM Fell English', 'Alegreya', Georgia, serif;

@@ -383,7 +383,7 @@ import { projects } from '../data/projects';
     const button = $('save-project') as HTMLButtonElement; button.disabled = true;
     try {
       say('project-status', 'Saving');
-      const cover = pCover ? await sendPhoto(pCover, '#F0E8D5') : null;
+      const cover = pCover ? await sendPhoto(pCover, '#DFD3C3') : null;
       const photos: Photo[] = []; for (const item of pPhotos) photos.push(await sendPhoto(item));
       // Each line of social links is a name followed by its link.
       const socials = field('p-socials').value.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => { const parts = line.split(/\s+/); const url = parts.pop() || ''; return { label: parts.join(' '), url }; });
@@ -505,7 +505,7 @@ import { projects } from '../data/projects';
   .kinds label { display: flex; align-items: center; gap: .5rem; min-height: 44px; font-size: 1rem; }
   .kinds input { width: 22px; height: 22px; accent-color: var(--ink); }
   label { display: grid; gap: .45rem; font-family: var(--type); font-size: .86rem; letter-spacing: .08em; text-transform: uppercase; min-width: 0; }
-  input, textarea, select { width: 100%; min-width: 0; font: 400 1.08rem/1.4 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink); background: #fffdf6; border: 1px solid var(--ink); border-radius: 10px; padding: .8rem .9rem; }
+  input, textarea, select { width: 100%; min-width: 0; font: 400 1.08rem/1.4 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink); background: #F3ECE2; border: 1px solid var(--ink); border-radius: 10px; padding: .8rem .9rem; }
   textarea { resize: vertical; }
   input[type='file'] { padding: .7rem; }
   .row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
@@ -541,10 +541,10 @@ import { projects } from '../data/projects';
   .visited .row select { flex: 1 1 200px; }
   .tally { margin: 0; font-family: var(--type); letter-spacing: .12em; text-transform: uppercase; color: var(--red); }
   .chips { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .5rem; }
-  .chips :global(li) { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: .6rem; align-items: center; padding: .3rem .4rem .3rem .7rem; border: 1px solid var(--ink); border-radius: 10px; background: #fffdf6; }
+  .chips :global(li) { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: .6rem; align-items: center; padding: .3rem .4rem .3rem .7rem; border: 1px solid var(--ink); border-radius: 10px; background: #F3ECE2; }
   .chips :global(img) { width: 28px; height: 21px; object-fit: cover; border: 1px solid var(--ink); }
   .chips :global(button) { font-family: var(--type); font-size: .76rem; background: none; border: 0; color: var(--red); min-height: 44px; padding: 0 .5rem; cursor: pointer; text-decoration: underline; }
-  .fixes { display: grid; gap: .8rem; padding: 1rem; border: 1px dashed var(--ink); border-radius: 12px; background: #fffdf6; font-size: 1rem; }
+  .fixes { display: grid; gap: .8rem; padding: 1rem; border: 1px dashed var(--ink); border-radius: 12px; background: #F3ECE2; font-size: 1rem; }
   .fixes :global(.fixes-head) { margin: 0; font-family: var(--type); font-size: .86rem; letter-spacing: .06em; color: var(--red); }
   .fixes :global(.fix) { display: grid; gap: .3rem; padding-bottom: .8rem; border-bottom: 1px solid var(--ink); }
   .fixes :global(.fix strong) { font-family: var(--type); font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; }
