@@ -201,3 +201,28 @@ export function smtpMailer(opts: { host: string; port: number; user: string; pas
     },
   };
 }
+
+/** SendGrid, the service already connected to the Halls of Ink. Sent only when SendGrid accepts it (202). */
+export function sendgridMailer(apiKey: string, from: string, replyTo: string): Mailer {
+  const parse = (value: string) => { const m = value.match(/^\s*(.*?)\s*<([^>]+)>\s*$/); return m ? { name: m[1] || undefined, email: m[2] } : { email: value.trim() }; };
+  return {
+    async send(mail) {
+      try {
+        const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            personalizations: [{ to: [{ email: mail.to }] }], from: parse(from), reply_to: replyTo ? parse(replyTo) : undefined,
+            subject: mail.subject, content: [{ type: 'text/plain', value: mail.text }, { type: 'text/html', value: mail.html }],
+            headers: mail.headers && Object.keys(mail.headers).length ? mail.headers : undefined,
+          }),
+        });
+        if (res.status === 202) return { ok: true, id: (res.headers.get('x-message-id') || String(Date.now())).replace(/[^A-Za-z0-9._-]/g, '') };
+        const data = (await res.json().catch(() => ({}))) as { errors?: { message?: string }[] };
+        return { ok: false, error: data.errors?.[0]?.message || `SendGrid refused it (${res.status}).` };
+      } catch {
+        return { ok: false, error: 'SendGrid could not be reached.' };
+      }
+    },
+  };
+}
