@@ -1,0 +1,137 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { series } from '../../data/stories';
+---
+<Base title={series.name}>
+  <meta slot="head" name="robots" content="noindex, nofollow" />
+  <meta slot="head" name="referrer" content="no-referrer" />
+  <PageHead title={series.name} />
+  <div class="box">
+    <p class="lead" id="lead">Checking your link</p>
+
+    <form id="stop" hidden>
+      <p class="text">Would you like to stop receiving location updates for Tattooed Humans?</p>
+      <button type="submit" class="button">Stop location updates</button>
+    </form>
+
+    <form id="avail" hidden novalidate>
+      <p class="text" id="avail-intro"></p>
+      <p class="text note" id="avail-before" hidden>You already replied. You can change your answer below.</p>
+      <fieldset class="choice">
+        <legend>Are you still interested in taking part?</legend>
+        <label class="tick"><input type="radio" name="interested" value="yes" /> <span>Yes</span></label>
+        <label class="tick"><input type="radio" name="interested" value="no" /> <span>Not this time</span></label>
+      </fieldset>
+      <fieldset class="choice" id="days-box" hidden>
+        <legend>Which days work for you?</legend>
+        <div id="days"></div>
+      </fieldset>
+      <label class="field">Anything I should know? <em>optional</em><textarea id="avail-note" rows="3" maxlength="1000"></textarea></label>
+      <p class="text note">Sharing your availability does not confirm a meeting. Dakota will be in touch.</p>
+      <button type="submit" class="button">Send my answer</button>
+    </form>
+
+    <div id="meet" hidden>
+      <dl class="details" id="meet-details"></dl>
+      <p class="text" id="meet-state"></p>
+      <div class="buttons" id="meet-buttons">
+        <button type="button" class="button" id="confirm">Confirm meeting</button>
+        <button type="button" class="plain" id="cant">I can’t make it</button>
+      </div>
+      <form id="cant-form" hidden>
+        <label class="field">Anything you’d like Dakota to know? <em>optional</em><textarea id="cant-note" rows="3" maxlength="1000"></textarea></label>
+        <button type="submit" class="button">Let Dakota know</button>
+      </form>
+    </div>
+
+    <p class="status" id="status" role="alert" hidden></p>
+  </div>
+</Base>
+
+<script>
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const params = new URLSearchParams(location.search);
+  const query = `k=${encodeURIComponent(params.get('k') || '')}${params.get('d') ? `&d=${encodeURIComponent(params.get('d')!)}` : ''}`;
+  const api = (body?: unknown) => fetch(`/api/stories/respond?${query}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const say = (text: string) => { const el = $('status'); el.textContent = text; el.hidden = !text; };
+  const done = (text: string) => { document.querySelectorAll<HTMLElement>('form, #meet').forEach((el) => { el.hidden = true; }); say(''); $('lead').textContent = text; };
+  async function post(body: unknown, after: string) {
+    const res = await api(body);
+    if (!res.ok) return say((await res.json().catch(() => ({}))).error || 'That did not send. Please try again.');
+    done(after);
+  }
+
+  api().then(async (res) => {
+    const info = await res.json().catch(() => ({}));
+    if (!res.ok) { $('lead').textContent = info.error || 'This link is no longer active.'; return; }
+    $('lead').textContent = `Hi ${info.first}.`;
+    if (params.get('stop') === '1') { $('stop').hidden = false; return; }
+    if (info.destination) {
+      const d = info.destination;
+      $('avail-intro').textContent = `Tattooed Humans is coming to ${d.city}, ${d.country}, from ${d.arrive} to ${d.depart}.`;
+      $('days').replaceChildren(...d.dates.map((day: { value: string; label: string }) => {
+        const label = document.createElement('label'); label.className = 'tick';
+        const box = document.createElement('input'); box.type = 'checkbox'; box.name = 'day'; box.value = day.value;
+        box.checked = Boolean(info.reply?.dates?.includes(day.value));
+        const text = document.createElement('span'); text.textContent = day.label;
+        label.append(box, text); return label;
+      }));
+      if (info.reply) {
+        $('avail-before').hidden = false;
+        const pick = document.querySelector<HTMLInputElement>(`input[name=interested][value=${info.reply.interested}]`); if (pick) pick.checked = true;
+        $<HTMLTextAreaElement>('avail-note').value = info.reply.note || '';
+      }
+      const sync = () => { $('days-box').hidden = !(document.querySelector<HTMLInputElement>('input[name=interested][value=yes]')!.checked && d.dates.length); };
+      document.querySelectorAll('input[name=interested]').forEach((r) => r.addEventListener('change', sync)); sync();
+      $('avail').hidden = false; return;
+    }
+    if (info.meeting) {
+      const m = info.meeting;
+      const rows: [string, string][] = [['Date', m.date], ['Time', m.time], ['Location', m.place], ['Address', m.address], ['Estimated duration', m.duration], ['Notes', m.instructions]];
+      $('meet-details').replaceChildren(...rows.filter(([, v]) => v).flatMap(([k, v]) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; return [dt, dd]; }));
+      const confirmed = m.state === 'confirmed';
+      $('meet-state').textContent = confirmed ? 'You confirmed this meeting. See you soon!' : 'Please confirm our meeting.';
+      $('confirm').hidden = confirmed;
+      $('meet').hidden = false; return;
+    }
+    $('lead').textContent = `Hi ${info.first}. There’s nothing waiting for your reply right now.`;
+  }).catch(() => { $('lead').textContent = 'The page did not load. Check your signal and refresh.'; });
+
+  $('stop').addEventListener('submit', (e) => { e.preventDefault(); void post({ action: 'stop' }, 'Done. You won’t receive location updates.'); });
+  $('avail').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const interested = document.querySelector<HTMLInputElement>('input[name=interested]:checked')?.value;
+    if (!interested) return say('Please choose yes or not this time.');
+    const dates = [...document.querySelectorAll<HTMLInputElement>('input[name=day]:checked')].map((b) => b.value);
+    void post({ action: 'availability', interested, dates, note: $<HTMLTextAreaElement>('avail-note').value }, interested === 'yes' ? 'Thank you. Dakota will be in touch.' : 'Thank you for letting Dakota know.');
+  });
+  $('confirm').addEventListener('click', () => void post({ action: 'confirm' }, 'Thank you. Your meeting is confirmed. See you soon!'));
+  $('cant').addEventListener('click', () => { $('meet-buttons').hidden = true; $('cant-form').hidden = false; });
+  $('cant-form').addEventListener('submit', (e) => { e.preventDefault(); void post({ action: 'cancel', note: $<HTMLTextAreaElement>('cant-note').value }, 'Thank you for letting Dakota know.'); });
+</script>
+
+<style>
+  .box { max-width: 640px; margin: 0 auto; padding: clamp(1.3rem, 4vw, 2.4rem); background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; display: grid; gap: 1.4rem; }
+  .lead { margin: 0; font-size: 1.4rem; line-height: 1.45; text-align: center; font-family: var(--display); font-weight: 700; }
+  form, #meet { display: grid; gap: 1.2rem; min-width: 0; }
+  form[hidden], #meet[hidden], [hidden] { display: none; }
+  .text { margin: 0; font-size: 1.12rem; line-height: 1.55; }
+  .text.note { font-family: var(--type); font-size: .88rem; color: var(--ink-2); }
+  .choice { border: 0; margin: 0; padding: 0; display: grid; gap: .3rem; }
+  .choice legend { font-family: var(--type); font-size: .92rem; margin-bottom: .4rem; }
+  #days { display: grid; gap: .2rem; }
+  .tick, #days :global(.tick) { display: flex; align-items: center; gap: .7rem; min-height: 48px; font-size: 1.08rem; cursor: pointer; }
+  .tick input, #days :global(input) { width: 22px; height: 22px; accent-color: var(--red); flex: none; }
+  .field { display: grid; gap: .6rem; font-family: var(--type); font-size: .92rem; line-height: 1.4; min-width: 0; }
+  .field em { font-style: normal; color: var(--ink-2); font-size: .8rem; }
+  textarea { width: 100%; font: 400 1.08rem/1.4 var(--body); color: var(--ink); background: #F3ECE2; border: 1px solid var(--ink); border-radius: 10px; padding: .75rem .9rem; resize: vertical; }
+  .details { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem 1rem; }
+  .details :global(dt) { font-family: var(--type); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--red); padding-top: .2rem; }
+  .details :global(dd) { margin: 0; font-size: 1.1rem; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .buttons { display: grid; gap: .6rem; justify-items: center; }
+  .plain { background: none; border: 0; min-height: 44px; font-family: var(--type); font-size: .92rem; color: var(--ink); text-decoration: underline; cursor: pointer; }
+  .status { margin: 0; padding: .8rem 1rem; border: 1px solid var(--red); border-radius: 10px; color: var(--red); font-family: var(--type); font-size: .92rem; }
+  .button { min-height: 52px; cursor: pointer; }
+  @media (max-width: 480px) { .details { grid-template-columns: minmax(0, 1fr); gap: .1rem; } .details :global(dd) { margin-bottom: .6rem; } }
+</style>

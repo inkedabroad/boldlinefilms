@@ -33,10 +33,9 @@ export const series = {
   },
 } as const;
 
-/** Every stage an application can be in. Dakota moves people between them by hand. */
+/** Every stage an application can be in. Emails move people forward only when they are accepted for delivery. */
 export const statuses = [
-  ['new', 'New submission'], ['review', 'Under review'], ['photos-requested', 'Photographs requested'],
-  ['photos-received', 'Photographs received'], ['shortlisted', 'Shortlisted'], ['accepted', 'Accepted'],
-  ['scheduled', 'Scheduled'], ['filmed', 'Filmed'], ['published', 'Published'],
-  ['hold', 'On hold'], ['declined', 'Declined'], ['withdrawn', 'Withdrawn'],
+  ['new', 'New'], ['acknowledged', 'Acknowledged'], ['shortlisted', 'Shortlisted'], ['invited', 'Invited'],
+  ['awaiting', 'Awaiting Confirmation'], ['confirmed', 'Confirmed'], ['filmed', 'Filmed'], ['published', 'Published'],
+  ['hold', 'On Hold'], ['declined', 'Declined'], ['withdrawn', 'Withdrawn'],
 ] as const;

@@ -1,6 +1,7 @@
 import { getStore } from '@netlify/blobs';
 import type { Config } from '@netlify/functions';
 import { handleStories, type Applicant, type StoriesStore } from '../../src/server/stories-core';
+import { resendMailer } from '../../src/server/casting';
 
 // One blob per application, so two people applying at the same moment never overwrite each other.
 function blobStore(): StoriesStore {
@@ -22,12 +23,24 @@ function blobStore(): StoriesStore {
       await store.set(key, String(count));
       return count;
     },
+    getDoc: async (key) => ((await store.get(`doc/${key}`, { type: 'json' })) ?? null) as any,
+    putDoc: async (key, value) => { await store.setJSON(`doc/${key}`, value); },
+    delDoc: async (key) => { await store.delete(`doc/${key}`); },
+    listDocs: async (prefix) => {
+      const { blobs } = await store.list({ prefix: `doc/${prefix}` });
+      return (await Promise.all(blobs.map((blob) => store.get(blob.key, { type: 'json' })))).filter(Boolean) as any[];
+    },
   };
 }
 
 export default async (req: Request) => {
   try {
-    return await handleStories(req, blobStore(), process.env.HQ_PASSWORD ?? '');
+    const env = process.env;
+    // Email works once the sending address is verified with Resend and these are set in Netlify.
+    const mailer = env.RESEND_API_KEY && env.MAIL_FROM ? resendMailer(env.RESEND_API_KEY, env.MAIL_FROM, env.MAIL_REPLY_TO ?? '') : null;
+    return await handleStories(req, blobStore(), env.HQ_PASSWORD ?? '', {
+      mailer, notifyTo: env.MAIL_NOTIFY_TO || env.MAIL_REPLY_TO || '', webhookSecret: env.RESEND_WEBHOOK_SECRET ?? '',
+    });
   } catch (error) {
     console.error('stories', error);
     return new Response(JSON.stringify({ error: 'Something went wrong. Please try again.' }), { status: 500, headers: { 'content-type': 'application/json' } });

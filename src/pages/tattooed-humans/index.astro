@@ -66,6 +66,7 @@ import { site } from '../../data/site';
       <label class="field">Email address<input type="email" name="email" required autocomplete="email" inputmode="email" maxlength="160" /></label>
       <label class="field">Instagram <em>optional</em><input name="instagram" maxlength="60" autocapitalize="off" placeholder="@" /></label>
       <label class="tick"><input type="checkbox" name="meetYes" /> <span>I’m interested in meeting Dakota for a filmed conversation.</span></label>
+      <label class="tick"><input type="checkbox" name="updates" /> <span>Let me know when Dakota is filming in my area.</span></label>
       <label class="tick"><input type="checkbox" name="adult" required /> <span>I confirm that I am 18 or older.</span></label>
       <label class="tick"><input type="checkbox" name="consent" required /> <span>I understand that my submission will be reviewed privately and does not guarantee participation. <a href="#privacy">Privacy notice</a></span></label>
     </fieldset>
@@ -154,6 +155,7 @@ import { site } from '../../data/site';
     body.adult = (form.elements.namedItem('adult') as HTMLInputElement).checked;
     const meet = (form.elements.namedItem('meetYes') as HTMLInputElement).checked; body.meetYes = meet; body.meet = meet ? 'yes' : '';
     body.consent = (form.elements.namedItem('consent') as HTMLInputElement).checked;
+    body.updates = (form.elements.namedItem('updates') as HTMLInputElement).checked;
     return body;
   }
   form.addEventListener('input', () => { try { sessionStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), fields: read() })); } catch { /* storage is a convenience */ } });

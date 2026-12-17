@@ -2,10 +2,11 @@
 import Base from '../../layouts/Base.astro';
 import PageHead from '../../components/PageHead.astro';
 import { series, statuses } from '../../data/stories';
+import { allCountries } from '../../data/countries';
 ---
-<Base title={`${series.name} Inbox`}>
+<Base title={`${series.name} Casting`}>
   <meta slot="head" name="robots" content="noindex, nofollow" />
-  <PageHead title="Casting Inbox" />
+  <PageHead title={series.name} />
 
   <form id="login" class="panel">
     <label class="field">Password<input type="password" id="password" autocomplete="current-password" required /></label>
@@ -13,36 +14,122 @@ import { series, statuses } from '../../data/stories';
     <p class="status" id="login-status" role="alert" hidden></p>
   </form>
 
-  <div id="inbox" hidden data-statuses={JSON.stringify(statuses)} data-city={series.city.name} data-target={series.city.target}>
-    <dl class="counts" id="counts"></dl>
-    <div class="views" role="tablist" aria-label="Views">
-      <button type="button" role="tab" data-view="people" aria-selected="true">Applicants</button>
-      <button type="button" role="tab" data-view="places" aria-selected="false">Waiting list</button>
-      <button type="button" role="tab" data-view="days" aria-selected="false">Filming schedule</button>
+  <div id="inbox" hidden data-statuses={JSON.stringify(statuses)}>
+    <div class="topbar">
+      <p class="kicker">Casting</p>
+      <button type="button" class="bell" id="bell" aria-expanded="false" aria-controls="notices">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6Zm-2.5 15a2.5 2.5 0 0 0 5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span id="bell-label">Notifications</span><span class="badge" id="badge" hidden></span>
+      </button>
     </div>
 
+    <section id="notices" class="notices" hidden aria-label="Notifications">
+      <div class="notices-head">
+        <h2>Notifications</h2>
+        <button type="button" class="plain" id="read-all">Mark all as read</button>
+      </div>
+      <ul id="notice-list"></ul>
+      <p class="note" id="notice-empty" hidden>Nothing yet.</p>
+      <label class="tick"><input type="checkbox" id="email-me" /> <span>Also email me when someone submits</span></label>
+      <p class="note" id="email-me-note" hidden>Available once email is connected.</p>
+    </section>
+
+    <p class="banner" id="mail-banner" hidden>Email is not connected yet. You can write and copy messages, and nothing is marked as sent until email is connected.</p>
+
+    <dl class="counts" id="counts"></dl>
+
+    <nav class="views" aria-label="Casting sections">
+      <button type="button" data-view="people" aria-current="page">Inbox</button>
+      <button type="button" data-view="places">Worldwide Waiting List</button>
+      <button type="button" data-view="dests">Destinations</button>
+      <button type="button" data-view="days">Filming Schedule</button>
+      <button type="button" data-view="temps">Email Templates</button>
+    </nav>
+
+    <section id="v-people">
+      <div class="filters">
+        <label class="field wide">Search<input id="f-search" type="search" autocomplete="off" placeholder="Name, email or story" /></label>
+        <label class="field">Status<select id="f-status"><option value="">All</option>{statuses.map(([value, label]) => <option value={value}>{label}</option>)}</select></label>
+        <label class="field">City or country<input id="f-place" autocomplete="off" /></label>
+        <label class="tick"><input type="checkbox" id="f-fav" /> <span>Shortlist stars</span></label>
+        <button type="button" class="button ghost" id="export">Export</button>
+      </div>
+      <p class="status" id="inbox-status" role="status" hidden></p>
+      <ul id="cards" class="cards"></ul>
+    </section>
+
     <section id="v-places" hidden>
-      <label class="field">Search cities and countries<input id="p-search" autocomplete="off" /></label>
+      <div class="filters two">
+        <label class="field">Search cities and countries<input id="p-search" autocomplete="off" /></label>
+        <label class="field">Status<select id="p-status"><option value="">Everyone waiting</option>{statuses.map(([value, label]) => <option value={value}>{label}</option>)}</select></label>
+      </div>
       <p class="status" id="places-status" role="status" hidden></p>
       <div id="places"></div>
     </section>
 
+    <section id="v-dests" hidden>
+      <div id="dest-list-view">
+        <button type="button" class="button" id="dest-new">New destination</button>
+        <p class="status" id="dests-status" role="status" hidden></p>
+        <ul id="dests" class="cards"></ul>
+      </div>
+      <form id="dest-form" class="panel wide-panel" hidden novalidate>
+        <h2 id="dest-form-title">New destination</h2>
+        <div class="row">
+          <label class="field">Country<input id="d-country" list="country-names" autocomplete="off" required maxlength="80" /></label>
+          <label class="field">City<input id="d-city" autocomplete="off" required maxlength="120" /></label>
+        </div>
+        <div class="row">
+          <label class="field">Arrival date<input type="date" id="d-arrive" required /></label>
+          <label class="field">Departure date<input type="date" id="d-depart" required /></label>
+        </div>
+        <div class="field">Available filming dates
+          <div class="row tight"><input type="date" id="d-add-date" aria-label="Add a filming date" /><button type="button" class="button ghost" id="d-add">Add date</button></div>
+          <ul id="d-dates" class="chips"></ul>
+          <span class="note">Leave empty and people can choose any day of the stay.</span>
+        </div>
+        <label class="field">Private notes<textarea id="d-notes" rows="3" maxlength="3000"></textarea></label>
+        <p class="status" id="dest-form-status" role="alert" hidden></p>
+        <div class="row">
+          <button type="submit" class="button">Save destination</button>
+          <button type="button" class="button ghost" id="d-cancel">Cancel</button>
+        </div>
+      </form>
+      <div id="dest-detail" hidden>
+        <button type="button" class="plain" id="dest-back">All destinations</button>
+        <h2 id="dd-title" class="h2"></h2>
+        <p class="meta" id="dd-meta"></p>
+        <p class="note" id="dd-notes"></p>
+        <div class="row tight">
+          <button type="button" class="button ghost" id="dd-edit">Edit</button>
+          <button type="button" class="plain danger" id="dd-delete">Delete destination</button>
+        </div>
+        <h3 class="h3">In this city</h3>
+        <ul id="dd-here" class="pick"></ul>
+        <h3 class="h3" id="dd-near-head">Elsewhere in this country</h3>
+        <p class="note" id="dd-near-note">Tick anyone nearby who could meet you there.</p>
+        <ul id="dd-near" class="pick"></ul>
+        <p class="note">Announcements go only to people who asked for location updates. Each person gets their own email.</p>
+        <button type="button" class="button" id="dd-announce">Announce destination</button>
+        <p class="status" id="dd-status" role="status" hidden></p>
+      </div>
+    </section>
+
     <section id="v-days" hidden>
+      <div class="filters two">
+        <label class="field">New filming appointment<select id="s-new"></select></label>
+      </div>
       <p class="status" id="days-status" role="status" hidden></p>
       <div id="days"></div>
     </section>
 
-    <section id="v-people">
-    <div class="filters">
-      <label class="field">Status<select id="f-status"><option value="">All</option>{statuses.map(([value, label]) => <option value={value}>{label}</option>)}</select></label>
-      <label class="field">City or country<input id="f-place" autocomplete="off" /></label>
-      <label class="tick"><input type="checkbox" id="f-fav" /> <span>Favorites</span></label>
-      <button type="button" class="button ghost" id="export">Export</button>
-    </div>
-    <p class="status" id="inbox-status" role="status" hidden></p>
-    <ul id="cards" class="cards"></ul>
+    <section id="v-temps" hidden>
+      <p class="note">Words in brackets fill in for each person: [First Name], [City], [Start Date], [End Date], [Availability Link], [Confirm Availability Link], [Date], [Time and Time Zone], [Meeting Location], [Address], [Duration], [Additional Instructions], [Confirm Meeting Link], [Photo Link]. An email with anything left in brackets cannot be sent.</p>
+      <div id="temps"></div>
     </section>
   </div>
+
+  <datalist id="country-names">{allCountries.map((c) => <option value={c.name} />)}</datalist>
 
   <dialog id="sheet" class="sheet" aria-labelledby="sheet-name">
     <div class="sheet-head">
@@ -51,9 +138,25 @@ import { series, statuses } from '../../data/stories';
     </div>
     <p class="meta" id="sheet-meta"></p>
     <div class="row">
-      <label class="field">Status<select id="s-status">{statuses.map(([value, label]) => <option value={value}>{label}</option>)}</select></label>
-      <label class="tick"><input type="checkbox" id="s-fav" /> <span>Favorite</span></label>
+      <label class="field">Casting status<select id="s-status">{statuses.map(([value, label]) => <option value={value}>{label}</option>)}</select></label>
+      <label class="tick"><input type="checkbox" id="s-fav" /> <span>Star</span></label>
     </div>
+    <p class="note" id="s-updates"></p>
+
+    <section class="comm">
+      <h3 class="h3">Communication</h3>
+      <div class="actions">
+        <button type="button" class="button" data-compose="ack">Acknowledge Submission</button>
+        <button type="button" class="button ghost" data-compose="photos">Request Photographs</button>
+        <button type="button" class="button ghost" data-compose="invite">Invite to Filming</button>
+        <button type="button" class="button ghost" data-compose="confirm">Confirm Filming</button>
+        <button type="button" class="button ghost" data-compose="personal">Write Personal Email</button>
+      </div>
+      <div id="s-reply" class="reply" hidden></div>
+      <h4 class="h4">History</h4>
+      <ul id="s-history" class="history"></ul>
+    </section>
+
     <dl id="sheet-body" class="record"></dl>
     <label class="field">Private notes<textarea id="s-notes" rows="4" maxlength="6000"></textarea></label>
     <button type="button" class="button" id="s-save">Save notes</button>
@@ -62,28 +165,34 @@ import { series, statuses } from '../../data/stories';
       <summary>Tattoo photographs</summary>
       <ul id="s-photos" class="photos"></ul>
       <p class="note" id="s-photo-note"></p>
-      <button type="button" class="button" id="ph-ask">Request photographs</button>
-      <div id="ph-link" hidden>
-        <p class="note" id="ph-note"></p>
-        <textarea id="ph-text" rows="7"></textarea>
-        <div class="row">
-          <button type="button" class="button" id="ph-copy">Copy message</button>
-          <a class="button ghost" id="ph-mail" href="#">Open in Mail</a>
-        </div>
-      </div>
       <button type="button" class="plain" id="ph-close" hidden>Close the upload link</button>
     </details>
 
     <details class="invite" id="d-film">
-      <summary>Filming</summary>
+      <summary>Filming appointment</summary>
+      <p class="note" id="a-state"></p>
       <div class="row">
-        <label class="field">Date<input type="date" id="f-date" /></label>
-        <label class="field">Time<input type="time" id="f-time" /></label>
+        <label class="field">Date<input type="date" id="a-date" /></label>
+        <label class="field">Time<input type="time" id="a-time" /></label>
       </div>
-      <label class="field">Meeting location<input id="f-where" autocomplete="off" maxlength="300" /></label>
-      <label class="tick"><input type="checkbox" id="f-confirmed" /> <span>They confirmed this time</span></label>
-      <p class="note" id="f-clash"></p>
-      <button type="button" class="button" id="f-save">Save filming details</button>
+      <div class="row">
+        <label class="field">Time zone<input id="a-tz" maxlength="40" autocomplete="off" placeholder="ET" /></label>
+        <label class="field">Estimated duration<input id="a-duration" maxlength="60" autocomplete="off" placeholder="1 hour" /></label>
+      </div>
+      <label class="field">Meeting location<input id="a-place" maxlength="300" autocomplete="off" /></label>
+      <label class="field">Address<input id="a-address" maxlength="300" autocomplete="off" /></label>
+      <label class="field">Meeting instructions <em>optional</em><textarea id="a-instructions" rows="3" maxlength="2000"></textarea></label>
+      <p class="note bad" id="a-clash" hidden></p>
+      <div class="actions">
+        <button type="button" class="button" id="a-save">Save appointment</button>
+        <button type="button" class="button ghost" id="a-force" hidden>Save anyway</button>
+      </div>
+      <div class="actions" id="a-mail" hidden>
+        <button type="button" class="button ghost" data-compose="confirm">Send meeting confirmation</button>
+        <button type="button" class="button ghost" data-compose="reschedule">Send rescheduling</button>
+        <button type="button" class="button ghost" data-compose="cancel">Send cancellation</button>
+      </div>
+      <button type="button" class="plain" id="a-clear" hidden>Clear this appointment</button>
     </details>
 
     <details class="invite" id="d-pub">
@@ -105,49 +214,78 @@ import { series, statuses } from '../../data/stories';
       <button type="button" class="button" id="u-save">Save published details</button>
     </details>
 
-    <details class="invite">
-      <summary>Invitation message</summary>
-      <div class="row">
-        <label class="field">Date<input id="i-date" autocomplete="off" /></label>
-        <label class="field">Time<input id="i-time" autocomplete="off" /></label>
-      </div>
-      <label class="field">Location<input id="i-place" autocomplete="off" /></label>
-      <textarea id="i-text" rows="12"></textarea>
-      <div class="row">
-        <button type="button" class="button" id="i-copy">Copy message</button>
-        <a class="button ghost" id="i-mail" href="#">Open in Mail</a>
-      </div>
-    </details>
-
     <p class="status" id="sheet-status" role="status" hidden></p>
-    <button type="button" class="plain danger" id="s-delete">Delete this application</button>
+    <button type="button" class="plain danger" id="s-delete">Delete this person and everything kept about them</button>
+  </dialog>
+
+  <dialog id="composer" class="sheet" aria-labelledby="c-title">
+    <div class="sheet-head">
+      <h2 id="c-title"></h2>
+      <button type="button" class="plain" id="c-close">Close</button>
+    </div>
+    <p class="meta" id="c-to"></p>
+    <label class="field" id="c-dest-wrap" hidden>Destination<select id="c-dest"></select></label>
+    <label class="field">Subject<input id="c-subject" maxlength="200" /></label>
+    <label class="field">Message<textarea id="c-body" rows="16" maxlength="10000"></textarea></label>
+    <p class="note bad" id="c-missing" hidden></p>
+    <p class="status" id="c-status" role="status" hidden></p>
+    <div class="actions">
+      <button type="button" class="button" id="c-send">Send</button>
+      <button type="button" class="button ghost" id="c-copy">Copy message</button>
+      <a class="button ghost" id="c-mail" href="#" hidden>Open in Mail</a>
+    </div>
   </dialog>
 </Base>
 
 <script>
+  type Status = string;
+  interface Appointment { date: string; time: string; tz: string; place: string; address: string; duration: string; instructions: string; state: '' | 'draft' | 'awaiting' | 'confirmed' | 'cancelled' }
+  interface Message { id: string; at: number; kind: string; to: string; subject: string; body: string; state: 'sent' | 'delivered' | 'failed'; error: string; destinationId: string }
   interface Applicant {
-    id: string; created: number; status: string; favorite: boolean; notes: string;
+    id: string; created: number; status: Status; favorite: boolean; notes: string; updates: boolean;
     first: string; last: string; age?: string; publicName: string; email: string; instagram: string; phone: string; occupation: string; language: string;
     city: string; country: string; about: string; tattoo: string; story: string; when: string; artist: string; where: string; extra: string;
     meet: string; meetCity: string; availability: string; travel: string;
     photos: { id: string; w: number; h: number }[]; photoNote: string; uploadOpen: boolean; uploadExpires: number;
-    schedule: { date: string; time: string; place: string; confirmed: boolean };
+    appointment: Appointment; history: Message[];
+    reply: { destinationId: string; interested: 'yes' | 'no'; dates: string[]; note: string; at: number } | null;
     published: { approved: boolean; name: string; city: string; country: string; date: string; thumb: string; instagram: string; tiktok: string; facebook: string; youtube: string };
   }
+  interface Destination { id: string; country: string; city: string; arrive: string; depart: string; dates: string[]; notes: string }
+  interface Notice { id: string; at: number; kind: string; applicantId: string; title: string; text: string; read: boolean }
+  interface Template { kind: string; name: string; subject: string; body: string; original: { subject: string; body: string } }
+
   const KEY = 'journey-key';
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const root = $('inbox');
   const STATUS: [string, string][] = JSON.parse(root.dataset.statuses!);
   const label = (status: string) => STATUS.find(([value]) => value === status)?.[1] ?? status;
+  const NAMES: Record<string, string> = { ack: 'Acknowledge Submission', destination: 'Announce Destination', photos: 'Request Photographs', invite: 'Invite to Filming', confirm: 'Confirm Filming', reschedule: 'Meeting Rescheduling', cancel: 'Cancellation', personal: 'Personal Email' };
+  const NOTICE: Record<string, string> = { submission: 'New submission', availability: 'Availability reply', confirmed: 'Meeting confirmed', cancelled: 'Meeting cancelled', 'email-failed': 'Email not delivered' };
+  const APPT: Record<string, string> = { draft: 'Saved, confirmation not sent', awaiting: 'Awaiting Confirmation', confirmed: 'Confirmed', cancelled: 'Cancelled' };
+  const closed = ['declined', 'withdrawn'];
   let key = '';
+  let mail = false;
   let people: Applicant[] = [];
+  let dests: Destination[] = [];
+  let notices: Notice[] = [];
   let open: Applicant | null = null;
 
-  const api = (path: string, init: RequestInit = {}) => fetch(`/api/stories${path}`, { ...init, headers: { 'x-journey-key': key, ...(init.headers || {}) } });
-  const say = (id: string, text: string, bad = false) => { const el = $(id); el.textContent = text; el.hidden = !text; el.classList.toggle('bad', bad); };
+  const api = (path: string, init: RequestInit = {}) => fetch(`/api/stories${path}`, { ...init, headers: { 'x-journey-key': key, 'content-type': 'application/json', ...(init.headers || {}) } });
+  const send = (path: string, method: string, body?: unknown) => api(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+  const say = (id: string, text: string, bad = false) => { const node = $(id); node.textContent = text; node.hidden = !text; node.classList.toggle('bad', bad); };
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text) node.textContent = text; return node; };
   const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const when = (ms: number) => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const preview = (story: string) => (story.length > 150 ? `${story.slice(0, 150).trimEnd()}…` : story);
+  const longDay = (date: string) => (date ? new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : '');
+  const shortDay = (date: string) => (date ? new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '');
+  const clock = (time: string) => (time ? new Date(`2000-01-01T${time}:00`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Time to be set');
+  const norm = (text: string) => text.trim().toLowerCase();
+  const fullName = (p: Applicant) => `${p.first} ${p.last}`.trim();
+  const initials = (p: Applicant) => `${p.first[0] ?? ''}${p.last[0] ?? ''}`.toUpperCase();
+  const replace = (fresh: Applicant) => { people = people.map((p) => (p.id === fresh.id ? fresh : p)); if (open?.id === fresh.id) open = fresh; };
+  const errorOf = async (res: Response, fallback: string) => (await res.json().catch(() => ({}))).error || fallback;
 
   // Photographs are private, so each one is fetched with the password and shown from memory.
   const photoUrls = new Map<string, string>();
@@ -164,78 +302,30 @@ import { series, statuses } from '../../data/stories';
     void photoUrl(id).then((url) => { if (url) img.src = url; });
     return img;
   }
-  const placeKey = (p: Applicant) => `${p.country.trim().toLowerCase()}|${p.city.trim().toLowerCase()}`;
-  const longDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-  const clock = (time: string) => (time ? new Date(`2000-01-01T${time}:00`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Time to be set');
 
-  function setView(view: string) {
-    document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.view === view)));
-    $('v-people').hidden = view !== 'people'; $('v-places').hidden = view !== 'places'; $('v-days').hidden = view !== 'days';
+  /* ---------- Sections ---------- */
+  let view = 'people';
+  function setView(next: string) {
+    view = next;
+    document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((tab) => { if (tab.dataset.view === next) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
+    ['people', 'places', 'dests', 'days', 'temps'].forEach((name) => { $(`v-${name}`).hidden = name !== next; });
+    if (next === 'temps') void loadTemplates();
   }
 
-  /** Everyone waiting, grouped by country and city, counted from the real records. */
-  function drawPlaces() {
-    const search = $<HTMLInputElement>('p-search').value.trim().toLowerCase();
-    const waiting = people.filter((p) => !['declined', 'withdrawn'].includes(p.status));
-    const cities = new Map<string, { city: string; country: string; list: Applicant[] }>();
-    for (const person of waiting) {
-      const key = placeKey(person);
-      if (!cities.has(key)) cities.set(key, { city: person.city.trim(), country: person.country.trim(), list: [] });
-      cities.get(key)!.list.push(person);
-    }
-    const shown = [...cities.values()].filter((c) => !search || `${c.city} ${c.country}`.toLowerCase().includes(search));
-    const countries = new Map<string, typeof shown>();
-    for (const city of shown) { const name = city.country; if (!countries.has(name.toLowerCase())) countries.set(name.toLowerCase(), []); countries.get(name.toLowerCase())!.push(city); }
-    say('places-status', waiting.length === 0 ? 'Cities will appear here as people apply.' : shown.length === 0 ? 'No city matches that search.' : '');
-    const total = (list: typeof shown) => list.reduce((sum, c) => sum + c.list.length, 0);
-    $('places').replaceChildren(...[...countries.values()].sort((a, b) => total(b) - total(a)).map((list) => {
-      const block = el('section', 'country');
-      const head = el('h3'); head.append(el('span', undefined, list[0].country), el('span', 'n', String(total(list))));
-      const rows = el('ul', 'cities');
-      list.sort((a, b) => b.list.length - a.list.length).forEach((city) => {
-        const count = (...wanted: string[]) => city.list.filter((p) => wanted.includes(p.status)).length;
-        const row = el('button', 'cityrow'); row.type = 'button';
-        const parts = [`${count('new')} new`, `${count('shortlisted')} shortlisted`, `${count('accepted', 'scheduled')} accepted`].filter((part) => !part.startsWith('0 '));
-        row.append(el('strong', undefined, city.city), el('span', 'n', String(city.list.length)), el('span', 'sub', parts.join(' · ')));
-        row.addEventListener('click', () => { $<HTMLSelectElement>('f-status').value = ''; $<HTMLInputElement>('f-place').value = city.city; $<HTMLInputElement>('f-fav').checked = false; setView('people'); draw(); });
-        const li = el('li'); li.append(row); rows.append(li);
-      });
-      block.append(head, rows); return block;
-    }));
-  }
-
-  /** Each filming day with everyone being met, in time order. */
-  function drawDays() {
-    const booked = people.filter((p) => p.schedule.date).sort((a, b) => `${a.schedule.date} ${a.schedule.time || '99'}`.localeCompare(`${b.schedule.date} ${b.schedule.time || '99'}`));
-    say('days-status', booked.length === 0 ? 'People appear here once you give them a filming date.' : '');
-    const byDay = new Map<string, Applicant[]>();
-    booked.forEach((p) => { if (!byDay.has(p.schedule.date)) byDay.set(p.schedule.date, []); byDay.get(p.schedule.date)!.push(p); });
-    $('days').replaceChildren(...[...byDay.entries()].map(([date, list]) => {
-      const block = el('section', 'day');
-      const head = el('h3'); head.append(el('span', undefined, longDay(date)), el('span', 'n', String(list.length)));
-      block.append(head);
-      list.forEach((person) => {
-        const card = el('button', 'slot'); card.type = 'button';
-        const top = el('span', 'top');
-        top.append(el('strong', undefined, `${clock(person.schedule.time)} · ${person.first} ${person.last}`), el('span', `tag ${person.schedule.confirmed ? 'accepted' : ''}`, person.schedule.confirmed ? 'Confirmed' : 'Awaiting reply'));
-        card.append(top);
-        if (person.schedule.place) card.append(el('span', 'where', person.schedule.place));
-        card.append(el('span', 'where', [person.email, person.phone, person.instagram ? `@${person.instagram}` : ''].filter(Boolean).join(' · ')), el('span', 'story', preview(person.story)));
-        if (person.photos.length) { const strip = el('span', 'strip'); person.photos.forEach((photo) => strip.append(thumb(photo.id))); card.append(strip); }
-        card.addEventListener('click', () => show(person));
-        block.append(card);
-      });
-      return block;
-    }));
-  }
-
+  /* ---------- Loading ---------- */
   async function unlock(candidate: string) {
     key = candidate;
-    const res = await api('/login', { method: 'POST' });
-    if (!res.ok) { key = ''; say('login-status', (await res.json().catch(() => ({}))).error || 'That password did not work.', true); return; }
+    const res = await send('/login', 'POST');
+    if (!res.ok) { key = ''; say('login-status', await errorOf(res, 'That password did not work.'), true); return; }
+    mail = Boolean((await res.json()).mail);
     try { sessionStorage.setItem(KEY, candidate); } catch { /* stays unlocked for this page view */ }
     $('login').hidden = true; root.hidden = false;
-    await load();
+    $('mail-banner').hidden = mail;
+    await Promise.all([load(), loadDests(), loadNotices(), loadSettings()]);
+    const target = new URLSearchParams(location.search).get('open');
+    const person = target ? people.find((p) => p.id === target) : null;
+    if (person) show(person);
+    setInterval(() => void loadNotices(true), 60_000);
   }
   async function load() {
     const res = await api('');
@@ -243,175 +333,478 @@ import { series, statuses } from '../../data/stories';
     people = (await res.json()).applicants ?? [];
     draw();
   }
+  async function loadDests() {
+    const res = await api('/destinations');
+    if (res.ok) dests = (await res.json()).destinations ?? [];
+    drawDests();
+  }
 
-  /** Every number comes from the real records. */
+  /* ---------- Notifications ---------- */
+  async function loadNotices(poll = false) {
+    const res = await api('/notifications');
+    if (!res.ok) return;
+    const data = await res.json();
+    const before = new Set(notices.map((n) => n.id));
+    notices = data.notices ?? [];
+    const badge = $('badge');
+    badge.textContent = String(data.unread); badge.hidden = !data.unread;
+    $('bell-label').textContent = data.unread ? `${data.unread} new` : 'Notifications';
+    drawNotices();
+    if (poll && notices.some((n) => !before.has(n.id))) { await load(); if (open) { const fresh = people.find((p) => p.id === open!.id); if (fresh) { open = fresh; fill(); } } }
+  }
+  function drawNotices() {
+    $('notice-empty').hidden = notices.length > 0;
+    $('notice-list').replaceChildren(...notices.map((n) => {
+      const li = el('li');
+      const row = el('button', `notice${n.read ? '' : ' unread'}`); row.type = 'button';
+      row.append(el('span', 'nk', NOTICE[n.kind] ?? n.kind), el('strong', undefined, n.title), el('span', 'nt', n.text), el('span', 'nw', when(n.at)));
+      row.addEventListener('click', async () => {
+        if (!n.read) { await send('/notifications', 'PUT', { ids: [n.id] }); await loadNotices(); }
+        const person = people.find((p) => p.id === n.applicantId);
+        toggleNotices(false);
+        if (person) show(person);
+      });
+      li.append(row); return li;
+    }));
+  }
+  function toggleNotices(force?: boolean) {
+    const panel = $('notices'); const next = force ?? panel.hidden;
+    panel.hidden = !next; $('bell').setAttribute('aria-expanded', String(next));
+  }
+  async function loadSettings() {
+    const res = await api('/settings');
+    if (!res.ok) return;
+    const s = await res.json();
+    const box = $<HTMLInputElement>('email-me');
+    box.checked = s.emailMe; box.disabled = !s.canEmailMe; $('email-me-note').hidden = s.canEmailMe;
+  }
+
+  /* ---------- Inbox ---------- */
   function drawCounts() {
     const count = (...wanted: string[]) => people.filter((p) => wanted.includes(p.status)).length;
-    const rows: [string, number | string][] = [
-      ['Total', people.length], ['New', count('new')], ['Awaiting photographs', count('photos-requested')],
-      ['Shortlisted', count('shortlisted')], ['Accepted', count('accepted')], ['Scheduled', count('scheduled')], ['Filmed', count('filmed', 'published')],
-      [`${root.dataset.city} target`, root.dataset.target!],
-    ];
+    const rows: [string, number][] = [['Total submissions', people.length], ['Awaiting response', count('new')], ['Shortlisted', count('shortlisted')], ['Confirmed', count('confirmed')]];
     $('counts').replaceChildren(...rows.map(([name, value]) => { const box = el('div'); box.append(el('dt', undefined, name), el('dd', undefined, String(value))); return box; }));
   }
   function visible() {
-    const status = $<HTMLSelectElement>('f-status').value, place = $<HTMLInputElement>('f-place').value.trim().toLowerCase(), fav = $<HTMLInputElement>('f-fav').checked;
-    return people.filter((p) => (!status || p.status === status) && (!fav || p.favorite) && (!place || `${p.city} ${p.country} ${p.meetCity}`.toLowerCase().includes(place)));
+    const status = $<HTMLSelectElement>('f-status').value, place = norm($<HTMLInputElement>('f-place').value), fav = $<HTMLInputElement>('f-fav').checked;
+    const q = norm($<HTMLInputElement>('f-search').value);
+    return people.filter((p) => (!status || p.status === status) && (!fav || p.favorite)
+      && (!place || norm(`${p.city} ${p.country} ${p.meetCity}`).includes(place))
+      && (!q || norm(`${fullName(p)} ${p.email} ${p.instagram} ${p.tattoo} ${p.story}`).includes(q)));
+  }
+  function card(person: Applicant, onClick = () => show(person)) {
+    const box = el('button', 'card'); box.type = 'button';
+    const top = el('span', 'top');
+    const who = el('span', 'who'); who.append(el('span', 'mono', initials(person)), el('strong', undefined, `${person.favorite ? '★ ' : ''}${fullName(person)}`));
+    top.append(who, el('span', `tag ${person.status}`, label(person.status)));
+    box.append(top, el('span', 'where', `${person.city}, ${person.country} · ${day(person.created)}${person.photos.length ? ` · ${person.photos.length} photo${person.photos.length === 1 ? '' : 's'}` : ''}`), el('span', 'story', preview(person.tattoo || person.story)));
+    box.addEventListener('click', onClick);
+    return box;
   }
   function draw() {
-    drawCounts(); drawPlaces(); drawDays();
+    drawCounts(); drawPlaces(); drawDays(); drawScheduleSelect();
+    if (!$('dest-detail').hidden && current) drawDestDetail();
     const list = visible();
-    say('inbox-status', people.length === 0 ? 'Applications will appear here as they arrive.' : list.length === 0 ? 'Nobody matches these filters.' : '');
-    $('cards').replaceChildren(...list.map((person) => {
-      const li = el('li');
-      const card = el('button', 'card'); card.type = 'button';
-      const top = el('span', 'top');
-      top.append(el('strong', undefined, `${person.favorite ? '★ ' : ''}${person.first} ${person.last}`), el('span', `tag ${person.status}`, label(person.status)));
-      card.append(top, el('span', 'where', `${person.city}, ${person.country} · ${day(person.created)}${person.photos.length ? ` · ${person.photos.length} photo${person.photos.length === 1 ? '' : 's'}` : ''}`), el('span', 'story', preview(person.story)));
-      card.addEventListener('click', () => show(person));
-      li.append(card); return li;
+    say('inbox-status', people.length === 0 ? 'Submissions will appear here as they arrive.' : list.length === 0 ? 'Nobody matches these filters.' : '');
+    $('cards').replaceChildren(...list.map((person) => { const li = el('li'); li.append(card(person)); return li; }));
+  }
+
+  /* ---------- Worldwide waiting list ---------- */
+  function drawPlaces() {
+    const search = norm($<HTMLInputElement>('p-search').value);
+    const status = $<HTMLSelectElement>('p-status').value;
+    const waiting = people.filter((p) => (status ? p.status === status : !closed.includes(p.status)));
+    const cities = new Map<string, { city: string; country: string; list: Applicant[] }>();
+    for (const person of waiting) {
+      const k = `${norm(person.country)}|${norm(person.city)}`;
+      if (!cities.has(k)) cities.set(k, { city: person.city.trim(), country: person.country.trim(), list: [] });
+      cities.get(k)!.list.push(person);
+    }
+    const shown = [...cities.values()].filter((c) => !search || norm(`${c.city} ${c.country}`).includes(search));
+    const countries = new Map<string, typeof shown>();
+    for (const city of shown) { const k = norm(city.country); if (!countries.has(k)) countries.set(k, []); countries.get(k)!.push(city); }
+    say('places-status', waiting.length === 0 ? 'Cities will appear here as people apply.' : shown.length === 0 ? 'No city matches that search.' : '');
+    const total = (list: typeof shown) => list.reduce((sum, c) => sum + c.list.length, 0);
+    $('places').replaceChildren(...[...countries.values()].sort((a, b) => total(b) - total(a)).map((list) => {
+      const block = el('section', 'country');
+      const head = el('h3'); head.append(el('span', undefined, list[0].country), el('span', 'n', String(total(list))));
+      const rows = el('div', 'cities');
+      list.sort((a, b) => b.list.length - a.list.length).forEach((city) => {
+        const box = el('details', 'citybox');
+        const sum = el('summary', 'cityrow');
+        const opted = city.list.filter((p) => p.updates).length;
+        sum.append(el('strong', undefined, city.city), el('span', 'n', String(city.list.length)), el('span', 'sub', `${city.list.length} applicant${city.list.length === 1 ? '' : 's'}${opted ? ` · ${opted} asked for location updates` : ''}`));
+        const inner = el('ul', 'cards');
+        city.list.forEach((p) => { const li = el('li'); li.append(card(p)); inner.append(li); });
+        box.append(sum, inner); rows.append(box);
+      });
+      block.append(head, rows); return block;
     }));
   }
 
-  function invitation(person: Applicant) {
-    const city = person.meetCity || person.city;
-    return `Hi ${person.first},\n\nThank you for sharing your tattoo story. I’d love to sit down with you and hear more about it for my new series.\n\nI’ll be filming in ${city} on ${$<HTMLInputElement>('i-date').value.trim() || '[Date]'}.\n\nHere are the proposed meeting details:\n\n${$<HTMLInputElement>('i-time').value.trim() || '[Time]'}\n\n${$<HTMLInputElement>('i-place').value.trim() || '[Location]'}\n\nPlease let me know if this works for you.\n\nLooking forward to meeting you.\n\nDakota`;
+  /* ---------- Destinations ---------- */
+  let current: Destination | null = null;
+  let editing: Destination | null = null;
+  let formDates: string[] = [];
+  const range = (d: Destination) => `${shortDay(d.arrive)} to ${shortDay(d.depart)}`;
+  const inCity = (p: Applicant, d: Destination) => norm(p.country) === norm(d.country) && (norm(p.city) === norm(d.city) || norm(p.meetCity) === norm(d.city));
+  const inCountry = (p: Applicant, d: Destination) => norm(p.country) === norm(d.country) && !inCity(p, d);
+  function drawDests() {
+    say('dests-status', dests.length ? '' : 'Add a destination when you book a trip. Nothing is sent when you save one.');
+    $('dests').replaceChildren(...dests.map((d) => {
+      const li = el('li'); const box = el('button', 'card'); box.type = 'button';
+      const here = people.filter((p) => inCity(p, d) && !closed.includes(p.status));
+      const top = el('span', 'top'); top.append(el('strong', undefined, `${d.city}, ${d.country}`), el('span', 'tag', range(d)));
+      box.append(top, el('span', 'where', `${here.length} waiting here · ${here.filter((p) => p.updates).length} asked for location updates`));
+      box.addEventListener('click', () => openDest(d));
+      li.append(box); return li;
+    }));
   }
-  function drawInvitation() {
-    if (!open) return;
-    const text = invitation(open);
-    $<HTMLTextAreaElement>('i-text').value = text;
-    $<HTMLAnchorElement>('i-mail').href = `mailto:${open.email}?subject=${encodeURIComponent('Your tattoo story')}&body=${encodeURIComponent(text)}`;
+  function openDest(d: Destination) {
+    current = d;
+    $('dest-list-view').hidden = true; $('dest-form').hidden = true; $('dest-detail').hidden = false;
+    armedDest = false; $('dd-delete').textContent = 'Delete destination'; say('dd-status', '');
+    drawDestDetail();
   }
-  function show(person: Applicant) {
+  function pickRow(p: Applicant, d: Destination, checked: boolean) {
+    const li = el('li');
+    const row = el('label', `pickrow${p.updates ? '' : ' off'}`);
+    const box = el('input'); box.type = 'checkbox'; box.value = p.id; box.disabled = !p.updates || closed.includes(p.status); box.checked = checked && !box.disabled;
+    const text = el('span', 'pt');
+    text.append(el('strong', undefined, fullName(p)), el('span', 'where', `${p.city} · ${label(p.status)}${p.updates ? '' : ' · has not asked for location updates'}`));
+    const reply = p.reply?.destinationId === d.id ? p.reply : null;
+    if (reply) text.append(el('span', 'answer', reply.interested === 'yes' ? `Available: ${reply.dates.map(shortDay).join(', ') || 'any day'}${reply.note ? `. “${reply.note}”` : ''}` : 'Not available this time'));
+    row.append(box, text);
+    const openBtn = el('button', 'plain', 'Open'); openBtn.type = 'button'; openBtn.addEventListener('click', () => show(p));
+    li.append(row, openBtn); return li;
+  }
+  function drawDestDetail() {
+    const d = current!;
+    $('dd-title').textContent = `${d.city}, ${d.country}`;
+    $('dd-meta').textContent = `${longDay(d.arrive)} to ${longDay(d.depart)}${d.dates.length ? ` · Filming: ${d.dates.map(shortDay).join(', ')}` : ''}`;
+    $('dd-notes').textContent = d.notes; $('dd-notes').hidden = !d.notes;
+    const here = people.filter((p) => inCity(p, d) && !closed.includes(p.status));
+    const near = people.filter((p) => inCountry(p, d) && !closed.includes(p.status));
+    $('dd-here').replaceChildren(...(here.length ? here.map((p) => pickRow(p, d, true)) : [el('li', 'note', 'Nobody from this city yet.')]));
+    $('dd-near').replaceChildren(...near.map((p) => pickRow(p, d, false)));
+    $('dd-near-head').hidden = $('dd-near-note').hidden = near.length === 0;
+  }
+  function openDestForm(d: Destination | null) {
+    editing = d;
+    $('dest-form-title').textContent = d ? 'Edit destination' : 'New destination';
+    $<HTMLInputElement>('d-country').value = d?.country ?? ''; $<HTMLInputElement>('d-city').value = d?.city ?? '';
+    $<HTMLInputElement>('d-arrive').value = d?.arrive ?? ''; $<HTMLInputElement>('d-depart').value = d?.depart ?? '';
+    $<HTMLTextAreaElement>('d-notes').value = d?.notes ?? ''; formDates = [...(d?.dates ?? [])];
+    drawFormDates(); say('dest-form-status', '');
+    $('dest-list-view').hidden = true; $('dest-detail').hidden = true; $('dest-form').hidden = false;
+    $<HTMLInputElement>('d-country').focus();
+  }
+  function drawFormDates() {
+    $('d-dates').replaceChildren(...formDates.map((date) => {
+      const li = el('li'); const chip = el('button', 'chip', `${shortDay(date)} ×`); chip.type = 'button'; chip.setAttribute('aria-label', `Remove ${longDay(date)}`);
+      chip.addEventListener('click', () => { formDates = formDates.filter((x) => x !== date); drawFormDates(); });
+      li.append(chip); return li;
+    }));
+  }
+  let armedDest = false;
+
+  /* ---------- Filming schedule ---------- */
+  function drawScheduleSelect() {
+    const pick = $<HTMLSelectElement>('s-new');
+    pick.replaceChildren(new Option('Choose a person', ''), ...people.filter((p) => !closed.includes(p.status)).map((p) => new Option(`${fullName(p)}, ${p.city}`, p.id)));
+  }
+  function drawDays() {
+    const booked = people.filter((p) => p.appointment?.date).sort((a, b) => `${a.appointment.date} ${a.appointment.time || '99'}`.localeCompare(`${b.appointment.date} ${b.appointment.time || '99'}`));
+    say('days-status', booked.length === 0 ? 'Appointments appear here once you give someone a filming date.' : '');
+    const byDay = new Map<string, Applicant[]>();
+    booked.forEach((p) => { if (!byDay.has(p.appointment.date)) byDay.set(p.appointment.date, []); byDay.get(p.appointment.date)!.push(p); });
+    $('days').replaceChildren(...[...byDay.entries()].map(([date, list]) => {
+      const block = el('section', 'day');
+      const head = el('h3'); head.append(el('span', undefined, longDay(date)), el('span', 'n', String(list.filter((p) => p.appointment.state !== 'cancelled').length)));
+      block.append(head);
+      list.forEach((person) => {
+        const a = person.appointment;
+        const slot = el('button', `slot${a.state === 'cancelled' ? ' gone' : ''}`); slot.type = 'button';
+        const top = el('span', 'top');
+        top.append(el('strong', undefined, `${clock(a.time)}${a.tz ? ` ${a.tz}` : ''} · ${fullName(person)}`), el('span', `tag ${a.state === 'confirmed' ? 'confirmed' : ''}`, APPT[a.state] ?? ''));
+        slot.append(top);
+        if (a.place || a.address) slot.append(el('span', 'where', [a.place, a.address, a.duration].filter(Boolean).join(' · ')));
+        slot.append(el('span', 'where', [person.email, person.phone, person.instagram ? `@${person.instagram}` : ''].filter(Boolean).join(' · ')));
+        slot.addEventListener('click', () => show(person, 'd-film'));
+        block.append(slot);
+      });
+      return block;
+    }));
+  }
+
+  /* ---------- Email templates ---------- */
+  async function loadTemplates() {
+    const res = await api('/templates');
+    if (!res.ok) return;
+    const list: Template[] = (await res.json()).templates;
+    $('temps').replaceChildren(...list.map((t) => {
+      const box = el('section', 'temp');
+      box.append(el('h3', 'h3', t.name));
+      if (!t.body.trim()) box.append(el('p', 'note bad', 'Not written yet. This email cannot be sent until it has a subject and a message.'));
+      const subj = el('label', 'field', 'Subject'); const si = el('input'); si.value = t.subject; si.maxLength = 200; subj.append(si);
+      const body = el('label', 'field', 'Message'); const bi = el('textarea'); bi.value = t.body; bi.rows = 12; bi.maxLength = 8000; body.append(bi);
+      const status = el('p', 'status'); status.hidden = true; status.setAttribute('role', 'status');
+      const row = el('div', 'actions');
+      const save = el('button', 'button', 'Save template'); save.type = 'button';
+      save.addEventListener('click', async () => {
+        const res = await send('/templates', 'PUT', { kind: t.kind, subject: si.value, body: bi.value });
+        status.textContent = res.ok ? 'Saved.' : 'That did not save.'; status.hidden = false;
+      });
+      row.append(save);
+      if (t.subject !== t.original.subject || t.body !== t.original.body) {
+        const reset = el('button', 'button ghost', 'Restore original'); reset.type = 'button';
+        reset.addEventListener('click', async () => { await send('/templates', 'PUT', { kind: t.kind, reset: true }); await loadTemplates(); });
+        row.append(reset);
+      }
+      box.append(subj, body, row, status);
+      return box;
+    }));
+  }
+
+  /* ---------- One person ---------- */
+  function show(person: Applicant, section?: string) {
     open = person;
-    $('sheet-name').textContent = `${person.first} ${person.last}`;
-    $('sheet-meta').textContent = `${person.city}, ${person.country} · Applied ${day(person.created)}`;
-    $<HTMLSelectElement>('s-status').value = person.status;
-    $<HTMLInputElement>('s-fav').checked = person.favorite;
-    $<HTMLTextAreaElement>('s-notes').value = person.notes;
-    const yes = (v: string) => (v === 'yes' ? 'Yes' : v === 'no' ? 'No' : '');
-    const rows: [string, string][] = [
-      ['Email', person.email], ['Phone', person.phone], ['Instagram', person.instagram ? `@${person.instagram}` : ''], ['Public name', person.publicName],
-      ['Age', person.age ?? ''], ['Occupation', person.occupation], ['Language', person.language], ['About', person.about], ['Tattoo', person.tattoo], ['Story', person.story],
-      ['When', person.when], ['Where', person.where], ['Tattooed by', person.artist], ['Anything else', person.extra],
-      ['Will meet in person', yes(person.meet)], ['Can meet in', person.meetCity], ['Availability', person.availability], ['Will travel locally', yes(person.travel)],
-    ];
-    $('sheet-body').replaceChildren(...rows.filter(([, value]) => value).flatMap(([name, value]) => [el('dt', undefined, name), el('dd', undefined, value)]));
-    ['i-date', 'i-time', 'i-place'].forEach((id) => { $<HTMLInputElement>(id).value = ''; });
-    $('ph-link').hidden = true;
-    document.querySelectorAll<HTMLDetailsElement>('#sheet details').forEach((section) => { section.open = false; });
-    fillExtras(); drawInvitation(); resetDelete(); say('sheet-status', '');
+    document.querySelectorAll<HTMLDetailsElement>('#sheet details').forEach((d) => { d.open = d.id === section; });
+    resetDelete(); say('sheet-status', ''); fill();
     const sheet = $<HTMLDialogElement>('sheet');
     if (!sheet.open) sheet.showModal();
+    if (section) $(section).scrollIntoView({ block: 'start' });
   }
-  /** Photographs, filming details and published details for the person on screen. */
-  function fillExtras() {
+  function fill() {
     if (!open) return;
-    const person = open;
-    $<HTMLSelectElement>('s-status').value = person.status; $<HTMLInputElement>('s-fav').checked = person.favorite;
-    $('s-photos').replaceChildren(...person.photos.map((photo) => {
+    const p = open;
+    $('sheet-name').textContent = fullName(p);
+    $('sheet-meta').textContent = `${[p.city, p.country].filter(Boolean).join(', ')} · Submitted ${day(p.created)}`;
+    $<HTMLSelectElement>('s-status').value = p.status;
+    $<HTMLInputElement>('s-fav').checked = p.favorite;
+    $<HTMLTextAreaElement>('s-notes').value = p.notes;
+    const up = $('s-updates'); up.replaceChildren(el('span', undefined, p.updates ? 'Asked for location updates. ' : 'Has not asked for location updates.'));
+    if (p.updates) { const off = el('button', 'plain', 'Stop updates for them'); off.type = 'button'; off.addEventListener('click', () => void save({ updates: false }, 'Location updates stopped.')); up.append(off); }
+    const yes = (v: string) => (v === 'yes' ? 'Yes' : v === 'no' ? 'No' : '');
+    const rows: [string, string][] = [
+      ['Email', p.email], ['Instagram', p.instagram ? `@${p.instagram}` : ''], ['Phone', p.phone], ['Public name', p.publicName],
+      ['Age', p.age ?? ''], ['Occupation', p.occupation], ['Language', p.language], ['About', p.about], ['Tattoo', p.tattoo], ['Their story', p.story],
+      ['When', p.when], ['Where', p.where], ['Tattooed by', p.artist], ['Anything else', p.extra],
+      ['Interested in meeting', yes(p.meet)], ['Can meet in', p.meetCity], ['Availability', p.availability], ['Will travel locally', yes(p.travel)],
+    ];
+    $('sheet-body').replaceChildren(...rows.filter(([, value]) => value).flatMap(([name, value]) => [el('dt', undefined, name), el('dd', undefined, value)]));
+    // Their latest availability reply
+    const r = p.reply, rd = r ? dests.find((d) => d.id === r.destinationId) : null;
+    const reply = $('s-reply'); reply.hidden = !r;
+    if (r) reply.replaceChildren(el('strong', undefined, `Replied ${when(r.at)}${rd ? ` about ${rd.city}` : ''}`), el('span', undefined, r.interested === 'yes' ? `Interested. Available ${r.dates.map(shortDay).join(', ') || 'any day'}.` : 'Not available this time.'), ...(r.note ? [el('span', undefined, `“${r.note}”`)] : []), el('span', 'note', 'Availability does not confirm filming.'));
+    // History, newest first
+    const states: Record<string, string> = { sent: 'Sent', delivered: 'Delivered', failed: 'Not delivered' };
+    $('s-history').replaceChildren(...(p.history.length ? [...p.history].reverse().map((m) => {
+      const li = el('li'); const box = el('details', `msg ${m.state}`);
+      const sum = el('summary'); sum.append(el('span', 'nw', when(m.at)), el('strong', undefined, m.subject), el('span', `tag ${m.state === 'failed' ? 'new' : ''}`, states[m.state]));
+      box.append(sum);
+      if (m.error) box.append(el('p', 'note bad', m.error));
+      box.append(el('pre', 'mbody', m.body));
+      li.append(box); return li;
+    }) : [el('li', 'note', 'No emails yet.')]));
+    // Photographs
+    $('s-photos').replaceChildren(...p.photos.map((photo) => {
       const li = el('li');
       const view = el('a'); view.target = '_blank'; view.rel = 'noopener'; view.append(thumb(photo.id, 'big'));
       void photoUrl(photo.id).then((url) => { if (url) view.href = url; });
       const remove = el('button', 'plain', 'Remove'); remove.type = 'button';
-      remove.addEventListener('click', () => void save({ removePhoto: photo.id } as any, 'Photograph removed.'));
+      remove.addEventListener('click', () => void save({ removePhoto: photo.id }, 'Photograph removed.'));
       li.append(view, remove); return li;
     }));
-    $('s-photo-note').textContent = person.photoNote ? `Their note: ${person.photoNote}` : person.photos.length ? '' : 'No photographs yet.';
-    $('ph-ask').textContent = person.uploadOpen ? 'Make a fresh upload link' : 'Request photographs';
-    $('ph-close').hidden = !person.uploadOpen;
-    $('ph-note').textContent = '';
-    $<HTMLInputElement>('f-date').value = person.schedule.date; $<HTMLInputElement>('f-time').value = person.schedule.time;
-    $<HTMLInputElement>('f-where').value = person.schedule.place; $<HTMLInputElement>('f-confirmed').checked = person.schedule.confirmed;
-    drawClash();
-    const pub = person.published;
-    $<HTMLInputElement>('u-name').value = pub.name || person.publicName; $<HTMLInputElement>('u-date').value = pub.date;
+    $('s-photo-note').textContent = p.photoNote ? `Their note: ${p.photoNote}` : p.photos.length ? '' : p.uploadOpen ? 'Upload link open. No photographs yet.' : 'No photographs yet. Use Request Photographs to send a private upload link.';
+    $('ph-close').hidden = !p.uploadOpen;
+    // Appointment
+    const a = p.appointment;
+    $<HTMLInputElement>('a-date').value = a.date; $<HTMLInputElement>('a-time').value = a.time; $<HTMLInputElement>('a-tz').value = a.tz;
+    $<HTMLInputElement>('a-duration').value = a.duration; $<HTMLInputElement>('a-place').value = a.place; $<HTMLInputElement>('a-address').value = a.address;
+    $<HTMLTextAreaElement>('a-instructions').value = a.instructions;
+    $('a-state').textContent = a.state ? `Status: ${APPT[a.state]}` : 'No appointment yet.';
+    $('a-mail').hidden = !a.date; $('a-clear').hidden = !a.date;
+    $('a-clash').hidden = true; $('a-force').hidden = true;
+    // Published
+    const pub = p.published;
+    $<HTMLInputElement>('u-name').value = pub.name || p.publicName; $<HTMLInputElement>('u-date').value = pub.date;
     $<HTMLInputElement>('u-city').value = pub.city; $<HTMLInputElement>('u-country').value = pub.country;
     (['instagram', 'tiktok', 'facebook', 'youtube'] as const).forEach((site) => { $<HTMLInputElement>(`u-${site}`).value = pub[site]; });
     $<HTMLInputElement>('u-approved').checked = pub.approved;
     const pick = $<HTMLSelectElement>('u-thumb');
-    pick.replaceChildren(new Option(person.photos.length ? 'Choose a photograph' : 'Arrives with their photographs', ''), ...person.photos.map((photo, i) => new Option(`Photograph ${i + 1}`, photo.id)));
+    pick.replaceChildren(new Option(p.photos.length ? 'Choose a photograph' : 'Arrives with their photographs', ''), ...p.photos.map((photo, i) => new Option(`Photograph ${i + 1}`, photo.id)));
     pick.value = pub.thumb;
   }
-  /** Two people at the same time on the same day is flagged before saving. */
-  function drawClash() {
-    if (!open) return;
-    const date = $<HTMLInputElement>('f-date').value, time = $<HTMLInputElement>('f-time').value;
-    const clash = date && time ? people.find((p) => p.id !== open!.id && p.schedule.date === date && p.schedule.time === time) : undefined;
-    $('f-clash').textContent = clash ? `${clash.first} ${clash.last} is already booked for this time.` : '';
-    return Boolean(clash);
+  async function save(patch: Record<string, unknown>, done: string) {
+    if (!open) return false;
+    const res = await send(`/${open.id}`, 'PUT', patch);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (data.clash) { $('a-clash').textContent = data.error; $('a-clash').hidden = false; $('a-force').hidden = false; return false; }
+      say('sheet-status', data.error || 'That change did not save.', true); return false;
+    }
+    replace((await res.json()).applicant);
+    fill(); say('sheet-status', done); draw();
+    return true;
   }
-  async function save(patch: Partial<Applicant>, done: string) {
-    if (!open) return;
-    const res = await api(`/${open.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) });
-    if (!res.ok) return say('sheet-status', (await res.json().catch(() => ({}))).error || 'That change did not save.', true);
-    const fresh: Applicant = (await res.json()).applicant;
-    people = people.map((p) => (p.id === fresh.id ? fresh : p)); open = fresh;
-    fillExtras(); say('sheet-status', done); draw();
-  }
-  // Deleting takes two taps, so a slip of the thumb changes nothing.
+  const appointment = (force = false) => ({
+    date: $<HTMLInputElement>('a-date').value, time: $<HTMLInputElement>('a-time').value, tz: $<HTMLInputElement>('a-tz').value,
+    duration: $<HTMLInputElement>('a-duration').value, place: $<HTMLInputElement>('a-place').value, address: $<HTMLInputElement>('a-address').value,
+    instructions: $<HTMLTextAreaElement>('a-instructions').value, force,
+  });
   let armed = false;
-  function resetDelete() { armed = false; $('s-delete').textContent = 'Delete this application'; }
+  function resetDelete() { armed = false; $('s-delete').textContent = 'Delete this person and everything kept about them'; }
 
+  /* ---------- Composer ---------- */
+  let draft: { kind: string; people: Applicant[]; destinationId: string; key: string; sent: Set<string> } | null = null;
+  const newKey = () => crypto.randomUUID();
+  function composerFor(kind: string, list: Applicant[], destinationId = '') {
+    draft = { kind, people: list, destinationId, key: newKey(), sent: new Set() };
+    $('c-title').textContent = NAMES[kind] ?? 'Email';
+    $('c-to').textContent = list.length === 1 ? `To ${fullName(list[0])} <${list[0].email}>` : `To ${list.length} people. Each person gets their own email with their own name and link.`;
+    const pick = $<HTMLSelectElement>('c-dest');
+    $('c-dest-wrap').hidden = kind !== 'invite';
+    if (kind === 'invite') {
+      pick.replaceChildren(new Option('No destination', ''), ...dests.map((d) => new Option(`${d.city}, ${d.country} · ${range(d)}`, d.id)));
+      const guess = destinationId || dests.find((d) => inCity(list[0], d) && d.depart >= new Date().toISOString().slice(0, 10))?.id || '';
+      pick.value = guess; draft.destinationId = guess;
+    }
+    $<HTMLButtonElement>('c-send').disabled = false; $('c-send').textContent = mail ? 'Send' : 'Send (email not connected)';
+    $('c-mail').hidden = mail || list.length !== 1;
+    say('c-status', '');
+    const dialog = $<HTMLDialogElement>('composer'); if (!dialog.open) dialog.showModal();
+    void compose();
+  }
+  async function compose() {
+    if (!draft) return;
+    say('c-status', 'Preparing');
+    const res = draft.kind === 'destination'
+      ? await send(`/destinations/${draft.destinationId}/compose`, 'POST')
+      : await send(`/${draft.people[0].id}/compose`, 'POST', { kind: draft.kind, destinationId: draft.destinationId });
+    if (!res.ok) return say('c-status', await errorOf(res, 'The email could not be prepared.'), true);
+    const data = await res.json();
+    $<HTMLInputElement>('c-subject').value = data.subject; $<HTMLTextAreaElement>('c-body').value = data.body;
+    say('c-status', data.blank ? 'This template has not been written yet. Write it here, or save it in Email Templates first.' : '', Boolean(data.blank));
+    checkMissing();
+    // Making the email may have opened a private link, so refresh this person.
+    if (draft.kind !== 'destination') { const fresh = await api(''); if (fresh.ok) { people = (await fresh.json()).applicants; if (open) { open = people.find((p) => p.id === open!.id) ?? open; fill(); } } }
+  }
+  /** What is still in brackets. In an announcement, names and links fill in per person, so only the rest counts. */
+  function checkMissing() {
+    const text = `${$<HTMLInputElement>('c-subject').value}\n${$<HTMLTextAreaElement>('c-body').value}`;
+    const perPerson = draft?.kind === 'destination' ? ['First Name', 'Confirm Availability Link', 'Availability Link'] : [];
+    const missing = [...new Set([...text.matchAll(/\[([A-Za-z][A-Za-z ]{0,38})\]/g)].map((m) => m[1]))].filter((m) => !perPerson.includes(m));
+    $('c-missing').textContent = missing.length ? `Fill in before sending: ${missing.map((m) => `[${m}]`).join(', ')}` : '';
+    $('c-missing').hidden = !missing.length;
+    if (draft?.people.length === 1) $<HTMLAnchorElement>('c-mail').href = `mailto:${draft.people[0].email}?subject=${encodeURIComponent($<HTMLInputElement>('c-subject').value)}&body=${encodeURIComponent($<HTMLTextAreaElement>('c-body').value)}`;
+    return missing;
+  }
+  async function sendDraft() {
+    if (!draft) return;
+    if (!mail) return say('c-status', 'Email is not connected yet, so nothing was sent. Copy the message or open it in Mail.', true);
+    if (checkMissing().length) return say('c-status', 'Fill in everything in brackets first.', true);
+    const button = $<HTMLButtonElement>('c-send'); button.disabled = true;
+    const subject = $<HTMLInputElement>('c-subject').value, body = $<HTMLTextAreaElement>('c-body').value;
+    const failed: string[] = [];
+    let done = 0;
+    for (const [i, person] of draft.people.entries()) {
+      if (draft.sent.has(person.id)) { done++; continue; }
+      say('c-status', draft.people.length > 1 ? `Sending ${i + 1} of ${draft.people.length}` : 'Sending');
+      const res = await send(`/${person.id}/send`, 'POST', { kind: draft.kind, subject, body, destinationId: draft.destinationId, key: `${draft.key}-${i}` });
+      const data = await res.json().catch(() => ({}));
+      if (data.applicant) replace(data.applicant);
+      if (res.ok) { draft.sent.add(person.id); done++; } else failed.push(`${fullName(person)}: ${data.error || 'not sent'}`);
+    }
+    fill(); draw();
+    if (failed.length) { say('c-status', `${done} sent. ${failed.join(' ')}`, true); button.disabled = false; return; }
+    say('c-status', draft.people.length > 1 ? `All ${done} sent.` : 'Sent.');
+    setTimeout(() => { $<HTMLDialogElement>('composer').close(); }, 900);
+  }
+
+  /* ---------- Events ---------- */
   $('login').addEventListener('submit', (event) => { event.preventDefault(); void unlock($<HTMLInputElement>('password').value); });
-  ['f-status', 'f-place', 'f-fav'].forEach((id) => $(id).addEventListener('input', draw));
+  document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((tab) => tab.addEventListener('click', () => setView(tab.dataset.view!)));
+  $('bell').addEventListener('click', () => toggleNotices());
+  $('read-all').addEventListener('click', async () => { await send('/notifications', 'PUT', { all: true }); await loadNotices(); });
+  $('email-me').addEventListener('change', () => void send('/settings', 'PUT', { emailMe: $<HTMLInputElement>('email-me').checked }));
+  ['f-status', 'f-place', 'f-fav', 'f-search'].forEach((id) => $(id).addEventListener('input', draw));
+  ['p-search', 'p-status'].forEach((id) => $(id).addEventListener('input', drawPlaces));
+
   $('s-status').addEventListener('change', () => void save({ status: $<HTMLSelectElement>('s-status').value }, 'Status saved.'));
   $('s-fav').addEventListener('change', () => void save({ favorite: $<HTMLInputElement>('s-fav').checked }, 'Saved.'));
   $('s-save').addEventListener('click', () => void save({ notes: $<HTMLTextAreaElement>('s-notes').value }, 'Notes saved.'));
-  ['i-date', 'i-time', 'i-place'].forEach((id) => $(id).addEventListener('input', drawInvitation));
-  $('i-text').addEventListener('input', () => { if (open) $<HTMLAnchorElement>('i-mail').href = `mailto:${open.email}?subject=${encodeURIComponent('Your tattoo story')}&body=${encodeURIComponent($<HTMLTextAreaElement>('i-text').value)}`; });
-  $('i-copy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($<HTMLTextAreaElement>('i-text').value); say('sheet-status', 'Message copied.'); }
-    catch { $<HTMLTextAreaElement>('i-text').select(); say('sheet-status', 'Press copy on your keyboard to copy the message.'); }
-  });
-  $('s-delete').addEventListener('click', async () => {
-    if (!open) return;
-    if (!armed) { armed = true; $('s-delete').textContent = 'Tap again to delete for good'; return; }
-    const res = await api(`/${open.id}`, { method: 'DELETE' });
-    if (!res.ok) return say('sheet-status', 'That application did not delete.', true);
-    people = people.filter((p) => p.id !== open!.id); open = null;
-    $<HTMLDialogElement>('sheet').close(); draw();
-  });
-  $('close').addEventListener('click', () => $<HTMLDialogElement>('sheet').close());
-  document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((tab) => tab.addEventListener('click', () => setView(tab.dataset.view!)));
-  $('p-search').addEventListener('input', drawPlaces);
-
-  const photoMail = () => { if (open) $<HTMLAnchorElement>('ph-mail').href = `mailto:${open.email}?subject=${encodeURIComponent('Photographs of your tattoo')}&body=${encodeURIComponent($<HTMLTextAreaElement>('ph-text').value)}`; };
-  $('ph-ask').addEventListener('click', async () => {
-    if (!open) return;
-    const res = await api(`/${open.id}/request-photos`, { method: 'POST' });
-    if (!res.ok) return say('sheet-status', 'The upload link did not create. Try again.', true);
-    const result = await res.json();
-    const fresh: Applicant = result.applicant;
-    people = people.map((p) => (p.id === fresh.id ? fresh : p)); open = fresh;
-    fillExtras(); draw();
-    $<HTMLTextAreaElement>('ph-text').value = `Hi ${fresh.first},\n\nThank you for sharing your tattoo story. I’d love to see the tattoo. Could you send me a few photographs through this private link?\n\n${location.origin}${result.link}\n\nThe link works for ${result.days} days.\n\nDakota`;
-    $('ph-note').textContent = `Private link ready. It works for ${result.days} days and takes up to five photographs.`;
-    $('ph-link').hidden = false; photoMail(); say('sheet-status', '');
-  });
-  $('ph-text').addEventListener('input', photoMail);
-  $('ph-copy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($<HTMLTextAreaElement>('ph-text').value); say('sheet-status', 'Message copied.'); }
-    catch { $<HTMLTextAreaElement>('ph-text').select(); say('sheet-status', 'Press copy on your keyboard to copy the message.'); }
-  });
-  $('ph-close').addEventListener('click', () => void save({ closeUpload: true } as any, 'Upload link closed.'));
-
-  ['f-date', 'f-time'].forEach((id) => $(id).addEventListener('input', drawClash));
-  $('f-save').addEventListener('click', () => {
-    if (drawClash()) return say('sheet-status', 'Pick a different time, then save.', true);
-    void save({ schedule: { date: $<HTMLInputElement>('f-date').value, time: $<HTMLInputElement>('f-time').value, place: $<HTMLInputElement>('f-where').value, confirmed: $<HTMLInputElement>('f-confirmed').checked } } as any, 'Filming details saved.');
-  });
+  document.querySelectorAll<HTMLButtonElement>('[data-compose]').forEach((b) => b.addEventListener('click', () => { if (open) composerFor(b.dataset.compose!, [open]); }));
+  $('ph-close').addEventListener('click', () => void save({ closeUpload: true }, 'Upload link closed.'));
+  $('a-save').addEventListener('click', () => void save({ appointment: appointment() }, 'Appointment saved.'));
+  $('a-force').addEventListener('click', () => void save({ appointment: appointment(true) }, 'Appointment saved.'));
+  $('a-clear').addEventListener('click', () => void save({ appointment: { clear: true } }, 'Appointment cleared.'));
   $('u-save').addEventListener('click', () => void save({ published: {
     approved: $<HTMLInputElement>('u-approved').checked, name: $<HTMLInputElement>('u-name').value, date: $<HTMLInputElement>('u-date').value,
     city: $<HTMLInputElement>('u-city').value, country: $<HTMLInputElement>('u-country').value, thumb: $<HTMLSelectElement>('u-thumb').value,
     instagram: $<HTMLInputElement>('u-instagram').value, tiktok: $<HTMLInputElement>('u-tiktok').value, facebook: $<HTMLInputElement>('u-facebook').value, youtube: $<HTMLInputElement>('u-youtube').value,
-  } } as any, 'Published details saved.'));
+  } }, 'Published details saved.'));
+  $('s-delete').addEventListener('click', async () => {
+    if (!open) return;
+    if (!armed) { armed = true; $('s-delete').textContent = 'Tap again to delete for good'; return; }
+    const res = await send(`/${open.id}`, 'DELETE');
+    if (!res.ok) return say('sheet-status', 'That did not delete.', true);
+    people = people.filter((p) => p.id !== open!.id); open = null;
+    $<HTMLDialogElement>('sheet').close(); draw(); void loadNotices();
+  });
+  $('close').addEventListener('click', () => $<HTMLDialogElement>('sheet').close());
+
+  $('c-close').addEventListener('click', () => $<HTMLDialogElement>('composer').close());
+  $('c-dest').addEventListener('change', () => { if (draft) { draft.destinationId = $<HTMLSelectElement>('c-dest').value; void compose(); } });
+  ['c-subject', 'c-body'].forEach((id) => $(id).addEventListener('input', () => { checkMissing(); }));
+  $('c-send').addEventListener('click', () => void sendDraft());
+  $('c-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($<HTMLTextAreaElement>('c-body').value); say('c-status', 'Message copied. Nothing is marked as sent.'); }
+    catch { $<HTMLTextAreaElement>('c-body').select(); say('c-status', 'Press copy on your keyboard to copy the message.'); }
+  });
+
+  $('dest-new').addEventListener('click', () => openDestForm(null));
+  $('d-cancel').addEventListener('click', () => { $('dest-form').hidden = true; if (editing) openDest(editing); else $('dest-list-view').hidden = false; });
+  $('d-add').addEventListener('click', () => {
+    const v = $<HTMLInputElement>('d-add-date').value;
+    if (v && !formDates.includes(v)) { formDates = [...formDates, v].sort(); drawFormDates(); }
+    $<HTMLInputElement>('d-add-date').value = '';
+  });
+  $('dest-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const body = { country: $<HTMLInputElement>('d-country').value, city: $<HTMLInputElement>('d-city').value, arrive: $<HTMLInputElement>('d-arrive').value, depart: $<HTMLInputElement>('d-depart').value, dates: formDates, notes: $<HTMLTextAreaElement>('d-notes').value };
+    const res = editing ? await send(`/destinations/${editing.id}`, 'PUT', body) : await send('/destinations', 'POST', body);
+    if (!res.ok) return say('dest-form-status', await errorOf(res, 'That did not save.'), true);
+    const saved: Destination = (await res.json()).destination;
+    await loadDests();
+    openDest(dests.find((d) => d.id === saved.id) ?? saved);
+  });
+  $('dest-back').addEventListener('click', () => { current = null; $('dest-detail').hidden = true; $('dest-list-view').hidden = false; drawDests(); });
+  $('dd-edit').addEventListener('click', () => { if (current) openDestForm(current); });
+  $('dd-delete').addEventListener('click', async () => {
+    if (!current) return;
+    if (!armedDest) { armedDest = true; $('dd-delete').textContent = 'Tap again to delete'; return; }
+    await send(`/destinations/${current.id}`, 'DELETE');
+    current = null; await loadDests(); $('dest-detail').hidden = true; $('dest-list-view').hidden = false;
+  });
+  $('dd-announce').addEventListener('click', () => {
+    if (!current) return;
+    const ids = [...document.querySelectorAll<HTMLInputElement>('#dest-detail input[type=checkbox]:checked')].map((b) => b.value);
+    const list = people.filter((p) => ids.includes(p.id));
+    if (!list.length) return say('dd-status', 'Tick at least one person who asked for location updates.', true);
+    say('dd-status', '');
+    composerFor('destination', list, current.id);
+  });
+  $('s-new').addEventListener('change', () => {
+    const person = people.find((p) => p.id === $<HTMLSelectElement>('s-new').value);
+    $<HTMLSelectElement>('s-new').value = '';
+    if (person) show(person, 'd-film');
+  });
   $('export').addEventListener('click', () => {
-    const columns: (keyof Applicant)[] = ['first', 'last', 'email', 'phone', 'instagram', 'city', 'country', 'status', 'favorite', 'meet', 'meetCity', 'availability', 'travel', 'tattoo', 'story', 'about', 'when', 'where', 'artist', 'extra', 'notes'];
+    const columns: (keyof Applicant)[] = ['first', 'last', 'email', 'phone', 'instagram', 'city', 'country', 'status', 'favorite', 'updates', 'meet', 'meetCity', 'availability', 'travel', 'tattoo', 'story', 'about', 'when', 'where', 'artist', 'extra', 'notes'];
     const cell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const csv = [columns.join(','), ...visible().map((p) => columns.map((c) => cell(p[c])).join(','))].join('\r\n');
-    const link = el('a'); link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); link.download = 'tattoo-story-applications.csv'; link.click();
+    const link = el('a'); link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); link.download = 'tattooed-humans-submissions.csv'; link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   });
   try { const saved = sessionStorage.getItem(KEY); if (saved) void unlock(saved); } catch { /* ask for the password */ }
@@ -431,12 +824,12 @@ import { series, statuses } from '../../data/stories';
   .counts dd { margin: .2rem 0 0; font-family: var(--display); font-weight: 800; font-size: 1.9rem; line-height: 1; }
   .views { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1.4rem; }
   .views button { min-height: 48px; padding: 0 1.2rem; border: 1px solid var(--ink); border-radius: 999px; background: var(--paper-2); color: var(--ink); font-family: var(--type); font-size: .86rem; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
-  .views button[aria-selected='true'] { background: var(--ink); color: var(--paper-2); }
+  .views button[aria-current='page'] { background: var(--ink); color: var(--paper-2); }
   .country, .day { margin-top: 1.6rem; }
   .country h3, .day h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0 0 .6rem; padding-bottom: .4rem; border-bottom: 2px solid var(--ink); font-family: var(--display); font-weight: 800; font-size: 1.5rem; line-height: 1.15; }
   .n { font-family: var(--display); font-weight: 800; color: var(--red); }
   .cities { list-style: none; margin: 0; padding: 0; }
-  .cityrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem 1rem; align-items: baseline; width: 100%; min-height: 56px; padding: .7rem .2rem; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--ink); color: var(--ink); font: inherit; cursor: pointer; }
+  .cityrow { list-style: none;  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem 1rem; align-items: baseline; width: 100%; min-height: 56px; padding: .7rem .2rem; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--ink); color: var(--ink); font: inherit; cursor: pointer; }
   .cityrow:hover strong, .cityrow:focus-visible strong { color: var(--red); }
   .cityrow strong { font-family: var(--display); font-weight: 700; font-size: 1.25rem; overflow-wrap: anywhere; }
   .cityrow .n { font-size: 1.4rem; }
@@ -465,7 +858,7 @@ import { series, statuses } from '../../data/stories';
   .card strong { font-family: var(--display); font-weight: 800; font-size: 1.3rem; }
   .tag { font-family: var(--type); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; padding: .3rem .6rem .2rem; border: 1px solid var(--ink); border-radius: 999px; }
   .tag.new { background: var(--red); border-color: var(--red); color: #F3ECE2; }
-  .tag.accepted, .tag.scheduled, .tag.filmed, .tag.published { background: var(--ink); color: var(--paper-2); }
+  .tag.confirmed, .tag.filmed, .tag.published { background: var(--ink); color: var(--paper-2); }
   .card .where { font-family: var(--type); font-size: .82rem; color: var(--ink-2); }
   .card .story { font-size: 1.02rem; line-height: 1.45; overflow-wrap: anywhere; }
   .sheet { width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: clamp(1.1rem, 4vw, 2rem); border: 1px solid var(--ink); border-radius: 18px; background: var(--paper, #DFD3C3); color: var(--ink); }
@@ -483,6 +876,83 @@ import { series, statuses } from '../../data/stories';
   .invite summary { font-family: var(--display); font-weight: 800; font-size: 1.3rem; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
   .plain { background: none; border: 0; padding: 0; min-height: 44px; font-family: var(--type); font-size: .9rem; color: var(--ink); text-decoration: underline; cursor: pointer; justify-self: start; }
   .plain.danger { color: var(--red); }
+
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+  .kicker { margin: 0; font-family: var(--type); font-size: .86rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+  .bell { position: relative; display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; padding: 0 1.1rem; border: 1px solid var(--ink); border-radius: 999px; background: var(--paper-2); color: var(--ink); font-family: var(--type); font-size: .86rem; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+  .bell[aria-expanded='true'] { background: var(--ink); color: var(--paper-2); }
+  .badge { min-width: 1.5rem; height: 1.5rem; padding: 0 .35rem; display: inline-grid; place-items: center; border-radius: 999px; background: var(--red); color: #F3ECE2; font-size: .78rem; letter-spacing: 0; }
+  .notices { margin: 0 0 1.4rem; padding: 1rem 1.1rem; background: var(--paper-2); border: 1px solid var(--ink); border-radius: 16px; }
+  .notices-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .notices h2, .h2 { font-family: var(--display); font-weight: 800; font-size: 1.6rem; line-height: 1.15; margin: 0; overflow-wrap: anywhere; }
+  .h3 { font-family: var(--display); font-weight: 800; font-size: 1.3rem; line-height: 1.2; margin: 1.2rem 0 .5rem; }
+  .h4 { font-family: var(--type); font-weight: 400; font-size: .8rem; letter-spacing: .1em; text-transform: uppercase; color: var(--red); margin: 1rem 0 .4rem; }
+  #notice-list { list-style: none; margin: .6rem 0; padding: 0; display: grid; gap: .5rem; max-height: 60vh; overflow: auto; }
+  .notice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .8rem; width: 100%; padding: .75rem .9rem; text-align: left; background: #F3ECE2; border: 1px solid var(--ink); border-radius: 12px; color: var(--ink); font: inherit; cursor: pointer; }
+  .notice.unread { border-color: var(--red); box-shadow: inset 4px 0 0 var(--red); }
+  .notice .nk { grid-column: 1 / -1; font-family: var(--type); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--red); }
+  .notice strong { font-family: var(--display); font-weight: 800; font-size: 1.1rem; overflow-wrap: anywhere; }
+  .notice .nt { grid-column: 1; font-size: .98rem; overflow-wrap: anywhere; }
+  .notice .nw, .nw { font-family: var(--type); font-size: .76rem; color: var(--ink-2); }
+  .notice .nw { grid-column: 2; grid-row: 2; }
+  .banner { margin: 0 0 1.2rem; padding: .8rem 1rem; border: 1px solid var(--red); border-radius: 12px; font-family: var(--type); font-size: .88rem; line-height: 1.5; color: var(--red); background: #F3ECE2; }
+  .views { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: .2rem; }
+  .views button { flex: none; }
+  .filters.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .filters .wide { grid-column: 1 / -1; }
+  .field textarea { width: 100%; min-width: 0; font: 400 1.05rem/1.45 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink); background: #F3ECE2; border: 1px solid var(--ink); border-radius: 10px; padding: .7rem .9rem; }
+  .field input[type='search'] { -webkit-appearance: none; appearance: none; }
+  .field em { text-transform: none; font-style: italic; letter-spacing: 0; color: var(--ink-2); }
+  .panel.wide-panel { max-width: none !important; margin-top: 1rem; }
+  .panel .row, #dest-detail .row, .sheet .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: end; }
+  .row.tight { grid-template-columns: minmax(0, 1fr) auto; }
+  #dest-detail { display: grid; gap: .4rem; }
+  #dest-detail[hidden] { display: none; }
+  #dest-detail .meta { margin: 0; font-family: var(--type); font-size: .88rem; color: var(--ink-2); line-height: 1.5; }
+  .chips { list-style: none; margin: .3rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+  .chip { min-height: 40px; padding: 0 .9rem; border: 1px solid var(--ink); border-radius: 999px; background: #F3ECE2; color: var(--ink); font-family: var(--type); font-size: .82rem; text-transform: none; letter-spacing: 0; cursor: pointer; }
+  .pick { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+  .pick li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .6rem; padding: .7rem .9rem; background: var(--paper-2); border: 1px solid var(--ink); border-radius: 12px; }
+  .pick li.note { display: block; background: none; border: 0; padding: 0; }
+  .pickrow { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: .7rem; align-items: start; cursor: pointer; }
+  .pickrow input { width: 22px; height: 22px; margin-top: .2rem; accent-color: var(--red); }
+  .pickrow.off { opacity: .62; cursor: default; }
+  .pt { display: grid; gap: .15rem; min-width: 0; }
+  .pt strong { font-family: var(--display); font-weight: 800; font-size: 1.15rem; overflow-wrap: anywhere; }
+  .pt .where { font-family: var(--type); font-size: .8rem; color: var(--ink-2); }
+  .answer { font-size: 1rem; color: var(--red); }
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .actions .button { font-size: .86rem; padding: .85rem 1.2rem .7rem; }
+  .comm { border-top: 1px solid var(--ink); padding-top: .4rem; }
+  .comm .h3 { margin-top: .6rem; }
+  .reply { display: grid; gap: .25rem; margin-top: 1rem; padding: .8rem 1rem; border: 1px solid var(--red); border-radius: 12px; background: #F3ECE2; }
+  .reply strong { font-family: var(--display); font-weight: 800; font-size: 1.05rem; }
+  .history { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+  .msg { border: 1px solid var(--ink); border-radius: 12px; background: var(--paper-2); }
+  .msg.failed { border-color: var(--red); }
+  .msg summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .6rem; align-items: center; padding: .65rem .9rem; cursor: pointer; min-height: 48px; }
+  .msg summary .nw { grid-column: 1; }
+  .msg summary strong { grid-column: 1; font-family: var(--display); font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
+  .msg summary .tag { grid-column: 2; grid-row: 1 / span 2; }
+  .msg .note { padding: 0 .9rem; }
+  .mbody { margin: 0; padding: .2rem .9rem .9rem; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 .98rem/1.5 var(--body); }
+  .who { display: inline-flex; align-items: center; gap: .6rem; min-width: 0; }
+  .mono { flex: none; width: 2.3rem; height: 2.3rem; display: inline-grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--paper-2); font-family: var(--type); font-size: .8rem; letter-spacing: .04em; }
+  .citybox { border-bottom: 1px solid var(--ink); }
+  .citybox summary::-webkit-details-marker { display: none; }
+  .citybox[open] .cityrow strong { color: var(--red); }
+  .citybox .cards { margin: 0 0 1rem; }
+  .slot.gone { opacity: .55; }
+  .slot.gone strong { text-decoration: line-through; }
+  .temp { border-top: 1px solid var(--ink); padding: .4rem 0 1.4rem; display: grid; gap: .8rem; }
+  .note.bad, #a-clash { color: var(--red); }
+  .sheet .field { font-size: .8rem; }
+  #composer textarea { min-height: 18rem; }
+  @media (max-width: 640px) {
+    .panel .row, #dest-detail .row, .filters.two { grid-template-columns: minmax(0, 1fr); }
+    .row.tight { grid-template-columns: minmax(0, 1fr) auto; }
+    .actions .button { flex: 1 1 100%; text-align: center; }
+  }
   @media (max-width: 640px) {
     .counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
