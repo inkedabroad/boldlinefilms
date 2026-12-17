@@ -180,3 +180,24 @@ export async function verifyWebhook(secret: string, headers: Headers, body: stri
     return diff === 0;
   });
 }
+
+/**
+ * Sends through Dakota's own email account (Gmail, Outlook, IONOS or any mailbox with SMTP).
+ * Emails leave from his real address and a copy lands in his Sent folder when the provider keeps one.
+ */
+export function smtpMailer(opts: { host: string; port: number; user: string; pass: string; from: string; replyTo: string }): Mailer {
+  return {
+    async send(mail) {
+      try {
+        const nodemailer = (await import('nodemailer')).default;
+        const transport = nodemailer.createTransport({ host: opts.host, port: opts.port, secure: opts.port === 465, auth: { user: opts.user, pass: opts.pass } });
+        const info = await transport.sendMail({ from: opts.from, to: mail.to, replyTo: opts.replyTo || undefined, subject: mail.subject, text: mail.text, html: mail.html, headers: mail.headers });
+        if (info.accepted?.length) return { ok: true, id: String(info.messageId || Date.now()).replace(/[^A-Za-z0-9.@_-]/g, '') };
+        return { ok: false, error: 'Your mail server did not accept it.' };
+      } catch (error) {
+        const code = (error as { code?: string }).code;
+        return { ok: false, error: code === 'EAUTH' ? 'Your email password was refused. Check SMTP_PASS in Netlify.' : 'Your mail server could not be reached.' };
+      }
+    },
+  };
+}

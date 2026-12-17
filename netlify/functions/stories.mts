@@ -1,7 +1,7 @@
 import { getStore } from '@netlify/blobs';
 import type { Config } from '@netlify/functions';
 import { handleStories, type Applicant, type StoriesStore } from '../../src/server/stories-core';
-import { resendMailer } from '../../src/server/casting';
+import { resendMailer, smtpMailer } from '../../src/server/casting';
 
 // One blob per application, so two people applying at the same moment never overwrite each other.
 function blobStore(): StoriesStore {
@@ -36,10 +36,13 @@ function blobStore(): StoriesStore {
 export default async (req: Request) => {
   try {
     const env = process.env;
-    // Email works once the sending address is verified with Resend and these are set in Netlify.
-    const mailer = env.RESEND_API_KEY && env.MAIL_FROM ? resendMailer(env.RESEND_API_KEY, env.MAIL_FROM, env.MAIL_REPLY_TO ?? '') : null;
+    // Email goes out through Dakota's own mailbox when SMTP is set, or through Resend if that is set instead.
+    const from = env.MAIL_FROM || env.SMTP_USER || '';
+    const mailer = env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS
+      ? smtpMailer({ host: env.SMTP_HOST, port: Number(env.SMTP_PORT) || 465, user: env.SMTP_USER, pass: env.SMTP_PASS, from, replyTo: env.MAIL_REPLY_TO ?? '' })
+      : env.RESEND_API_KEY && env.MAIL_FROM ? resendMailer(env.RESEND_API_KEY, env.MAIL_FROM, env.MAIL_REPLY_TO ?? '') : null;
     return await handleStories(req, blobStore(), env.HQ_PASSWORD ?? '', {
-      mailer, notifyTo: env.MAIL_NOTIFY_TO || env.MAIL_REPLY_TO || '', webhookSecret: env.RESEND_WEBHOOK_SECRET ?? '',
+      mailer, notifyTo: env.MAIL_NOTIFY_TO || env.MAIL_REPLY_TO || env.SMTP_USER || '', webhookSecret: env.RESEND_WEBHOOK_SECRET ?? '',
     });
   } catch (error) {
     console.error('stories', error);
