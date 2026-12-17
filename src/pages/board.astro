@@ -1,0 +1,191 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { offers } from '../data/offers';
+import { allCountries } from '../data/countries';
+
+/** Dakota's private master board: everything on the site that needs him, on one screen. One password opens it all. */
+const menus = offers.filter((o) => o.items.length > 0 || (o.packages?.length ?? 0) > 0).map((o) => ({ href: `/menu/${o.slug}/`, title: o.title }));
+const names = Object.fromEntries(allCountries.map((c) => [c.code, c.name]));
+---
+<Base title="Master Board">
+  <meta slot="head" name="robots" content="noindex, nofollow" />
+  <PageHead title="Master Board" />
+
+  <form id="login" class="panel">
+    <label class="field">Password<input type="password" id="password" autocomplete="current-password" required /></label>
+    <button type="submit" class="button">Unlock</button>
+    <p class="status" id="login-status" role="alert" hidden></p>
+  </form>
+
+  <div id="board" hidden data-countries={JSON.stringify(names)}>
+    <nav class="jump" aria-label="Open">
+      <a class="button" href="/tattooed-humans/inbox/">Casting inbox</a>
+      <a class="button ghost" href="/upload/">Travels desk</a>
+      <a class="button ghost" href="/hq/">Studio HQ</a>
+    </nav>
+
+    <section class="block">
+      <div class="head"><h2>Tattooed Humans</h2><a class="more" href="/tattooed-humans/inbox/">Open the casting inbox</a></div>
+      <dl class="counts" id="th-counts"></dl>
+      <div class="cols">
+        <div>
+          <h3>Notifications <span class="badge" id="th-unread" hidden></span></h3>
+          <ul class="list" id="th-notices"></ul>
+        </div>
+        <div>
+          <h3>Coming up</h3>
+          <ul class="list" id="th-upcoming"></ul>
+          <h3>Destinations</h3>
+          <ul class="list" id="th-dests"></ul>
+        </div>
+      </div>
+      <p class="status" id="th-status" hidden></p>
+    </section>
+
+    <section class="block">
+      <div class="head"><h2>Travels</h2><a class="more" href="/upload/">Open the Travels desk</a></div>
+      <dl class="counts" id="tr-counts"></dl>
+      <h3>Latest entries</h3>
+      <ul class="list" id="tr-latest"></ul>
+      <p class="status" id="tr-status" hidden></p>
+    </section>
+
+    <section class="block">
+      <div class="head"><h2>Studio HQ</h2><a class="more" href="/hq/">Open Studio HQ</a></div>
+      <dl class="counts" id="hq-counts"></dl>
+      <h3>Recently updated</h3>
+      <ul class="list" id="hq-latest"></ul>
+      <p class="status" id="hq-status" hidden></p>
+    </section>
+
+    <section class="block">
+      <div class="head"><h2>Private pages</h2></div>
+      <ul class="links">
+        <li><a href="/kit/">Outreach kit</a></li>
+        {menus.map((m) => <li><a href={m.href}>{m.title}</a></li>)}
+        <li><a href="/dakota/">Link page</a></li>
+        <li><a href="/projects/">Projects</a></li>
+        <li><a href="/journal/">Travels</a></li>
+        <li><a href="/tattooed-humans/">Tattooed Humans sign up page</a></li>
+      </ul>
+    </section>
+  </div>
+</Base>
+
+<script>
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const COUNTRY: Record<string, string> = JSON.parse($('board').dataset.countries!);
+  let key = '';
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+  const say = (id: string, text: string) => { const n = $(id); n.textContent = text; n.hidden = !text; };
+  const day = (date: string) => (date ? new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '');
+  const when = (ms: number) => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const clock = (t: string) => (t ? new Date(`2000-01-01T${t}:00`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '');
+  const today = new Date().toISOString().slice(0, 10);
+  const counts = (id: string, rows: [string, number][]) => $(id).replaceChildren(...rows.map(([name, value]) => { const box = el('div'); box.append(el('dt', undefined, name), el('dd', undefined, String(value))); return box; }));
+  function row(list: HTMLElement, href: string, title: string, sub: string, tag = '') {
+    const li = el('li'); const a = el('a', 'item'); a.href = href;
+    const top = el('span', 'top'); top.append(el('strong', undefined, title)); if (tag) top.append(el('span', 'tag', tag));
+    a.append(top); if (sub) a.append(el('span', 'sub', sub));
+    li.append(a); list.append(li);
+  }
+  const empty = (list: HTMLElement, text: string) => { if (!list.children.length) list.append(el('li', 'none', text)); };
+  const get = (url: string, header: string) => fetch(url, { headers: { [header]: key } }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+
+  const NOTICE: Record<string, string> = { submission: 'New submission', availability: 'Availability reply', confirmed: 'Meeting confirmed', cancelled: 'Meeting cancelled', 'email-failed': 'Email not delivered' };
+  async function casting() {
+    try {
+      const [{ applicants }, notes, { destinations }] = await Promise.all([get('/api/stories', 'x-journey-key'), get('/api/stories/notifications', 'x-journey-key'), get('/api/stories/destinations', 'x-journey-key')]);
+      const n = (...s: string[]) => applicants.filter((a: any) => s.includes(a.status)).length;
+      counts('th-counts', [['Total submissions', applicants.length], ['Awaiting response', n('new')], ['Shortlisted', n('shortlisted')], ['Confirmed', n('confirmed')]]);
+      $('th-unread').textContent = `${notes.unread} new`; $('th-unread').hidden = !notes.unread;
+      const list = $('th-notices'); list.replaceChildren();
+      notes.notices.slice(0, 6).forEach((x: any) => row(list, `/tattooed-humans/inbox/?open=${x.applicantId}`, x.title, `${x.text} · ${when(x.at)}`, `${x.read ? '' : '● '}${NOTICE[x.kind] ?? ''}`));
+      empty(list, 'Nothing yet.');
+      const up = $('th-upcoming'); up.replaceChildren();
+      applicants.filter((a: any) => a.appointment?.date >= today && a.appointment.state !== 'cancelled' && a.appointment.state)
+        .sort((a: any, b: any) => `${a.appointment.date}${a.appointment.time}`.localeCompare(`${b.appointment.date}${b.appointment.time}`)).slice(0, 5)
+        .forEach((a: any) => row(up, `/tattooed-humans/inbox/?open=${a.id}`, `${a.first} ${a.last}`.trim(), [day(a.appointment.date), clock(a.appointment.time), a.appointment.place].filter(Boolean).join(' · '), a.appointment.state === 'confirmed' ? 'Confirmed' : a.appointment.state === 'awaiting' ? 'Awaiting' : 'Not sent'));
+      empty(up, 'No filming booked.');
+      const ds = $('th-dests'); ds.replaceChildren();
+      destinations.filter((d: any) => d.depart >= today).slice(0, 4).forEach((d: any) => {
+        const here = applicants.filter((a: any) => a.country.trim().toLowerCase() === d.country.toLowerCase() && a.city.trim().toLowerCase() === d.city.toLowerCase()).length;
+        row(ds, '/tattooed-humans/inbox/', `${d.city}, ${d.country}`, `${day(d.arrive)} to ${day(d.depart)} · ${here} waiting there`);
+      });
+      empty(ds, 'No upcoming destinations.');
+    } catch { say('th-status', 'Tattooed Humans did not load. Refresh to try again.'); }
+  }
+  async function travels() {
+    try {
+      const data = await get('/api/journey/all', 'x-journey-key');
+      const entries = data.entries ?? [];
+      const live = entries.filter((e: any) => e.status !== 'draft');
+      counts('tr-counts', [['Published', live.length], ['Drafts', entries.length - live.length], ['Photographs', entries.reduce((s: number, e: any) => s + (e.photos?.length ?? 0), 0)], ['Countries', (data.countries ?? []).length]]);
+      const list = $('tr-latest'); list.replaceChildren();
+      entries.slice(0, 4).forEach((e: any) => row(list, '/upload/', e.title || 'Untitled note', [COUNTRY[e.country], e.city, e.date ? day(e.date) : ''].filter(Boolean).join(' · '), e.status === 'draft' ? 'Draft' : ''));
+      empty(list, 'No entries yet.');
+    } catch { say('tr-status', 'Travels did not load. Refresh to try again.'); }
+  }
+  async function studio() {
+    try {
+      const clients = await get('/hq/api/clients', 'x-hq-key');
+      const n = (s: string) => clients.filter((c: any) => c.status === s).length;
+      counts('hq-counts', [['Leads', n('lead')], ['Pitched', n('pitched')], ['Clients', n('client')], ['Paused', n('paused')]]);
+      const list = $('hq-latest'); list.replaceChildren();
+      clients.slice(0, 5).forEach((c: any) => row(list, '/hq/', c.name, c.updated_at ? `Updated ${when(Date.parse(c.updated_at))}` : '', c.status));
+      empty(list, 'No saved plans yet.');
+    } catch { say('hq-status', 'Studio HQ did not load. Its database may be offline.'); }
+  }
+
+  async function unlock(candidate: string) {
+    key = candidate;
+    const res = await fetch('/api/stories/login', { method: 'POST', headers: { 'x-journey-key': key } });
+    if (!res.ok) { key = ''; say('login-status', 'That password did not work.'); return; }
+    // The same password opens every private page, so unlocking here unlocks them all for this visit.
+    try { sessionStorage.setItem('journey-key', key); sessionStorage.setItem('hq', key); } catch { /* this page still works */ }
+    $('login').hidden = true; $('board').hidden = false;
+    await Promise.all([casting(), travels(), studio()]);
+  }
+  $('login').addEventListener('submit', (e) => { e.preventDefault(); void unlock($<HTMLInputElement>('password').value); });
+  try { const saved = sessionStorage.getItem('journey-key') || sessionStorage.getItem('hq'); if (saved) void unlock(saved); } catch { /* ask */ }
+</script>
+
+<style>
+  #board, #login { max-width: 980px; margin: 0 auto; }
+  [hidden] { display: none !important; }
+  .panel { display: grid; gap: 1rem; max-width: 420px !important; padding: 1.6rem; background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; }
+  .field { display: grid; gap: .45rem; font-family: var(--type); font-size: .84rem; letter-spacing: .08em; text-transform: uppercase; }
+  .field input { min-height: 48px; font: 400 1.05rem var(--body); color: var(--ink); background: #F3ECE2; border: 1px solid var(--ink); border-radius: 10px; padding: .7rem .9rem; }
+  .status { margin: 0; font-family: var(--type); font-size: .9rem; color: var(--red); }
+  .jump { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1.6rem; }
+  .jump .button { min-height: 48px; font-size: .88rem; }
+  .button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+  .button.ghost:hover { background: var(--ink); color: var(--paper); }
+  .block { margin: 0 0 2.2rem; padding: clamp(1.1rem, 3vw, 1.6rem); background: var(--paper-2); border: 1px solid var(--ink); border-radius: 18px; display: grid; gap: 1rem; }
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .4rem 1rem; padding-bottom: .5rem; border-bottom: 2px solid var(--ink); }
+  h2 { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(1.6rem, 4vw, 2.1rem); line-height: 1.1; }
+  h3 { margin: .4rem 0 .5rem; font-family: var(--type); font-weight: 400; font-size: .8rem; letter-spacing: .1em; text-transform: uppercase; color: var(--red); display: flex; align-items: center; gap: .5rem; }
+  .more { font-family: var(--type); font-size: .86rem; color: var(--ink); min-height: 44px; display: inline-flex; align-items: center; }
+  .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--ink); border-left: 1px solid var(--ink); }
+  .counts :global(div) { padding: .8rem .4rem; text-align: center; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); background: #F3ECE2; }
+  .counts :global(dt) { font-family: var(--type); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .counts :global(dd) { margin: .2rem 0 0; font-family: var(--display); font-weight: 800; font-size: 1.8rem; line-height: 1; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.4rem; }
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+  .list :global(.item) { display: grid; gap: .15rem; padding: .7rem .9rem; min-height: 48px; background: #F3ECE2; border: 1px solid var(--ink); border-radius: 12px; color: var(--ink); text-decoration: none; }
+  .list :global(.item:hover) { border-color: var(--red); }
+  .list :global(.top) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; align-items: center; }
+  .list :global(strong) { font-family: var(--display); font-weight: 800; font-size: 1.1rem; overflow-wrap: anywhere; }
+  .list :global(.sub) { font-family: var(--type); font-size: .8rem; color: var(--ink-2); overflow-wrap: anywhere; }
+  .list :global(.tag) { font-family: var(--type); font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; padding: .25rem .55rem .15rem; border: 1px solid var(--ink); border-radius: 999px; }
+  .list :global(.none) { font-family: var(--type); font-size: .88rem; color: var(--ink-2); }
+  .badge { padding: .15rem .5rem; border-radius: 999px; background: var(--red); color: #F3ECE2; letter-spacing: .04em; }
+  .links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .2rem 1.2rem; }
+  .links a { display: flex; align-items: center; min-height: 44px; font-family: var(--display); font-weight: 700; font-size: 1.1rem; color: var(--ink); border-bottom: 1px solid var(--ink); text-decoration: none; }
+  .links a:hover { color: var(--red); }
+  @media (max-width: 680px) {
+    .cols, .links { grid-template-columns: minmax(0, 1fr); }
+    .counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>

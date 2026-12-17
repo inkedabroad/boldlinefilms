@@ -85,6 +85,12 @@
     X-Robots-Tag = "noindex, nofollow"
     Referrer-Policy = "no-referrer"
 
+# The master board stays out of search
+[[headers]]
+  for = "/board/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 # The casting inbox stays out of search
 [[headers]]
   for = "/tattooed-humans/inbox/*"
