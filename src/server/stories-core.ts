@@ -554,7 +554,7 @@ export async function handleStories(req: Request, store: StoriesStore, password:
       text += `\n\nTo stop location updates: ${stop}`;
       headers['List-Unsubscribe'] = `<${stop}>`;
     }
-    const result = await mailer.send({ to: applicant.email, subject, text, html: letterHtml(text), headers });
+    const result = await mailer.send({ to: applicant.email, subject, text, html: letterHtml(text, url.origin), headers });
     const message: Message = { id: newId(), at: Date.now(), kind, to: applicant.email, subject, body: text, state: result.ok ? 'sent' : 'failed', error: result.ok ? '' : result.error, providerId: result.ok ? result.id : '', destinationId: dest?.id ?? '' };
     applicant.history.push(message);
     if (result.ok) {

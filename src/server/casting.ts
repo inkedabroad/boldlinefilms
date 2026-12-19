@@ -135,11 +135,37 @@ export type SendResult = { ok: true; id: string } | { ok: false; error: string }
 export interface Mailer { send(mail: Outgoing): Promise<SendResult> }
 
 const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** A plain letter: paragraphs, line breaks and tappable links, nothing else. */
-export function letterHtml(text: string): string {
-  const paragraphs = text.trim().split(/\n{2,}/).map((block) =>
-    `<p style="margin:0 0 16px">${escapeHtml(block).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1" style="color:#8B2A22">$1</a>').replace(/\n/g, '<br>')}</p>`);
-  return `<div style="font-family:Georgia,serif;font-size:16px;line-height:1.55;color:#2A2420;max-width:560px">${paragraphs.join('')}</div>`;
+const linkify = (html: string) => html.replace(/(https:\/\/[^\s<]+)/g, '<a href="$1" style="color:#8B2A22;text-decoration:underline">$1</a>');
+const paragraphs = (text: string, style: string) =>
+  text.trim().split(/\n{2,}/).filter(Boolean).map((block) => `<p style="${style}">${linkify(escapeHtml(block)).replace(/\n/g, '<br>')}</p>`).join('');
+
+/**
+ * The written letter: paper, the Inked Abroad logo, the message in a book face and Dakota's signature.
+ * Images load from the site (origin). Without an origin it falls back to a plain letter.
+ */
+export function letterHtml(text: string, origin = ''): string {
+  if (!origin) return `<div style="font-family:Georgia,serif;font-size:16px;line-height:1.55;color:#2A2420;max-width:560px">${paragraphs(text, 'margin:0 0 16px')}</div>`;
+  // The typed sign off becomes the handwritten signature; anything after it (a stop link) goes small at the foot.
+  const at = text.lastIndexOf(SIGNATURE);
+  const body = at >= 0 ? text.slice(0, at) : text;
+  const after = at >= 0 ? text.slice(at + SIGNATURE.length) : '';
+  const ink = '#2A2420', paper = '#F7F2EA', page = '#EAE1D3';
+  const p = `margin:0 0 18px;font-family:Georgia,'Times New Roman',serif;font-size:17px;line-height:1.65;color:${ink}`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"></head>
+<body style="margin:0;padding:0;background:${page}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${page}"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:${paper};border:1px solid ${ink}">
+<tr><td style="padding:6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${ink}">
+<tr><td align="center" style="padding:34px 28px 10px"><img src="${origin}/email/inked-abroad-logo.png" width="230" alt="Inked Abroad" style="display:block;width:230px;max-width:70%;height:auto;border:0"></td></tr>
+<tr><td align="center" style="padding:6px 28px 0;font-family:Georgia,serif;font-size:11px;letter-spacing:4px;text-transform:uppercase;color:#8B2A22">Tattooed Humans</td></tr>
+<tr><td style="padding:22px 40px 0"><div style="border-top:2px solid ${ink};border-bottom:1px solid ${ink};height:3px;line-height:3px;font-size:0">&nbsp;</div></td></tr>
+<tr><td style="padding:30px 40px 4px">${paragraphs(body, p)}</td></tr>
+${at >= 0 ? `<tr><td style="padding:0 40px 6px"><img src="${origin}/email/signature.png" width="150" alt="Dakota" style="display:block;width:150px;height:auto;border:0"></td></tr>
+<tr><td style="padding:0 40px 34px;font-family:Georgia,serif;font-size:15px;line-height:1.5;color:${ink}"><strong style="font-weight:700">Dakota Weik</strong><br><span style="color:#5C4F45">Inked Abroad | Tattooed Humans</span></td></tr>` : ''}
+<tr><td style="padding:0 40px"><div style="border-top:1px solid ${ink};height:1px;line-height:1px;font-size:0">&nbsp;</div></td></tr>
+<tr><td align="center" style="padding:16px 40px 26px;font-family:Georgia,serif;font-size:12px;line-height:1.6;color:#5C4F45">${after.trim() ? paragraphs(after, 'margin:0 0 6px;font-size:12px;color:#5C4F45') : ''}<a href="https://inkedabroadfilm.com" style="color:#5C4F45;text-decoration:none;letter-spacing:2px;text-transform:uppercase">inkedabroadfilm.com</a></td></tr>
+</table></td></tr></table>
+</td></tr></table></body></html>`;
 }
 
 /** Resend. A message counts as sent only when Resend accepts it and returns its id. */
