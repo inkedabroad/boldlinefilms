@@ -451,7 +451,7 @@ export async function handleStories(req: Request, store: StoriesStore, password:
     return new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, no-store' } });
   }
 
-  const action = path.match(/^\/api\/stories\/([a-z0-9]+)(?:\/(request-photos|compose|send))?$/);
+  const action = path.match(/^\/api\/stories\/([a-z0-9]+)(?:\/(request-photos|compose|send|log))?$/);
   if (!action || !ID.test(action[1])) return json({ error: 'Not found' }, 404);
   const found = await store.get(action[1]);
   if (!found) return json({ error: 'That application no longer exists.' }, 404);
@@ -477,6 +477,23 @@ export async function handleStories(req: Request, store: StoriesStore, password:
     await store.put(applicant);
     const subject = fill(t.subject, values), text = fill(t.body, values);
     return json({ to: applicant.email, subject, body: text, missing: unresolved(`${subject}\n${text}`), blank: !t.body.trim() });
+  }
+
+  // Dakota sent it himself from his own Mail app; record it the same way.
+  if (action[2] === 'log' && method === 'POST') {
+    const body = await readBody();
+    const kind = String(body.kind) as TemplateKind;
+    if (!KINDS.includes(kind)) return json({ error: 'Unknown email.' }, 422);
+    const subject = clean(body.subject, 200), text = clean(body.body, 10_000);
+    if (!subject || !text) return json({ error: 'Add a subject and a message first.' }, 422);
+    if (unresolved(`${subject}\n${text}`).length) return json({ error: 'Fill in everything in brackets first.' }, 422);
+    const destId = clean(body.destinationId, 40);
+    const message: Message = { id: newId(), at: Date.now(), kind, to: applicant.email, subject, body: text, state: 'sent', error: '', providerId: '', destinationId: ID.test(destId) ? destId : '' };
+    applicant.history.push(message);
+    afterSend(applicant, kind);
+    applicant.updated = Date.now();
+    await store.put(applicant);
+    return json({ applicant: forInbox(applicant), message });
   }
 
   if (action[2] === 'send' && method === 'POST') {

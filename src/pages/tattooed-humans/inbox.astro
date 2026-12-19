@@ -34,7 +34,7 @@ import { allCountries } from '../../data/countries';
       <p class="note" id="email-me-note" hidden>Available once email is connected.</p>
     </section>
 
-    <p class="banner" id="mail-banner" hidden>Email is not connected yet. You can write and copy messages, and nothing is marked as sent until email is connected.</p>
+    <p class="banner" id="mail-banner" hidden>Write each email here, tap Open in Mail to send it from your own email, then tap I sent it so it saves to their history.</p>
 
     <dl class="counts" id="counts"></dl>
 
@@ -233,6 +233,7 @@ import { allCountries } from '../../data/countries';
       <button type="button" class="button" id="c-send">Send</button>
       <button type="button" class="button ghost" id="c-copy">Copy message</button>
       <a class="button ghost" id="c-mail" href="#" hidden>Open in Mail</a>
+      <button type="button" class="button" id="c-logged" hidden>I sent it</button>
     </div>
   </dialog>
 </Base>
@@ -670,8 +671,8 @@ import { allCountries } from '../../data/countries';
       const guess = destinationId || dests.find((d) => inCity(list[0], d) && d.depart >= new Date().toISOString().slice(0, 10))?.id || '';
       pick.value = guess; draft.destinationId = guess;
     }
-    $<HTMLButtonElement>('c-send').disabled = false; $('c-send').textContent = mail ? 'Send' : 'Send (email not connected)';
-    $('c-mail').hidden = mail || list.length !== 1;
+    $<HTMLButtonElement>('c-send').disabled = false; $('c-send').hidden = !mail;
+    $('c-mail').hidden = mail || list.length !== 1; $('c-logged').hidden = true; $<HTMLButtonElement>('c-logged').disabled = false;
     say('c-status', '');
     const dialog = $<HTMLDialogElement>('composer'); if (!dialog.open) dialog.showModal();
     void compose();
@@ -754,6 +755,18 @@ import { allCountries } from '../../data/countries';
   });
   $('close').addEventListener('click', () => $<HTMLDialogElement>('sheet').close());
 
+  $('c-mail').addEventListener('click', () => { if (!mail) $('c-logged').hidden = false; });
+  $('c-logged').addEventListener('click', async () => {
+    if (!draft || draft.people.length !== 1) return;
+    if (checkMissing().length) return say('c-status', 'Fill in everything in brackets first.', true);
+    $<HTMLButtonElement>('c-logged').disabled = true;
+    const res = await send(`/${draft.people[0].id}/log`, 'POST', { kind: draft.kind, subject: $<HTMLInputElement>('c-subject').value, body: $<HTMLTextAreaElement>('c-body').value, destinationId: draft.destinationId });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { $<HTMLButtonElement>('c-logged').disabled = false; return say('c-status', data.error || 'That did not save.', true); }
+    replace(data.applicant); fill(); draw();
+    say('c-status', 'Saved to their history.');
+    setTimeout(() => $<HTMLDialogElement>('composer').close(), 900);
+  });
   $('c-close').addEventListener('click', () => $<HTMLDialogElement>('composer').close());
   $('c-dest').addEventListener('change', () => { if (draft) { draft.destinationId = $<HTMLSelectElement>('c-dest').value; void compose(); } });
   ['c-subject', 'c-body'].forEach((id) => $(id).addEventListener('input', () => { checkMissing(); }));
