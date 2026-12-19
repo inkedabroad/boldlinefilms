@@ -20,13 +20,13 @@ const names = Object.fromEntries(allCountries.map((c) => [c.code, c.name]));
 
   <div id="board" hidden data-countries={JSON.stringify(names)}>
     <nav class="jump" aria-label="Open">
-      <a class="button" href="/tattooed-humans/inbox/">Casting inbox</a>
+      <a class="button" href="/tattooed-people/inbox/">Casting inbox</a>
       <a class="button ghost" href="/upload/">Travels desk</a>
       <a class="button ghost" href="/hq/">Studio HQ</a>
     </nav>
 
     <section class="block">
-      <div class="head"><h2>Tattooed Humans</h2><a class="more" href="/tattooed-humans/inbox/">Open the casting inbox</a></div>
+      <div class="head"><h2>Tattooed People</h2><a class="more" href="/tattooed-people/inbox/">Open the casting inbox</a></div>
       <dl class="counts" id="th-counts"></dl>
       <div class="cols">
         <div>
@@ -67,7 +67,7 @@ const names = Object.fromEntries(allCountries.map((c) => [c.code, c.name]));
         <li><a href="/dakota/">Link page</a></li>
         <li><a href="/projects/">Projects</a></li>
         <li><a href="/journal/">Travels</a></li>
-        <li><a href="/tattooed-humans/">Tattooed Humans sign up page</a></li>
+        <li><a href="/tattooed-people/">Tattooed People sign up page</a></li>
       </ul>
     </section>
   </div>
@@ -101,20 +101,20 @@ const names = Object.fromEntries(allCountries.map((c) => [c.code, c.name]));
       counts('th-counts', [['Total submissions', applicants.length], ['Awaiting response', n('new')], ['Shortlisted', n('shortlisted')], ['Confirmed', n('confirmed')]]);
       $('th-unread').textContent = `${notes.unread} new`; $('th-unread').hidden = !notes.unread;
       const list = $('th-notices'); list.replaceChildren();
-      notes.notices.slice(0, 6).forEach((x: any) => row(list, `/tattooed-humans/inbox/?open=${x.applicantId}`, x.title, `${x.text} · ${when(x.at)}`, `${x.read ? '' : '● '}${NOTICE[x.kind] ?? ''}`));
+      notes.notices.slice(0, 6).forEach((x: any) => row(list, `/tattooed-people/inbox/?open=${x.applicantId}`, x.title, `${x.text} · ${when(x.at)}`, `${x.read ? '' : '● '}${NOTICE[x.kind] ?? ''}`));
       empty(list, 'Nothing yet.');
       const up = $('th-upcoming'); up.replaceChildren();
       applicants.filter((a: any) => a.appointment?.date >= today && a.appointment.state !== 'cancelled' && a.appointment.state)
         .sort((a: any, b: any) => `${a.appointment.date}${a.appointment.time}`.localeCompare(`${b.appointment.date}${b.appointment.time}`)).slice(0, 5)
-        .forEach((a: any) => row(up, `/tattooed-humans/inbox/?open=${a.id}`, `${a.first} ${a.last}`.trim(), [day(a.appointment.date), clock(a.appointment.time), a.appointment.place].filter(Boolean).join(' · '), a.appointment.state === 'confirmed' ? 'Confirmed' : a.appointment.state === 'awaiting' ? 'Awaiting' : 'Not sent'));
+        .forEach((a: any) => row(up, `/tattooed-people/inbox/?open=${a.id}`, `${a.first} ${a.last}`.trim(), [day(a.appointment.date), clock(a.appointment.time), a.appointment.place].filter(Boolean).join(' · '), a.appointment.state === 'confirmed' ? 'Confirmed' : a.appointment.state === 'awaiting' ? 'Awaiting' : 'Not sent'));
       empty(up, 'No filming booked.');
       const ds = $('th-dests'); ds.replaceChildren();
       destinations.filter((d: any) => d.depart >= today).slice(0, 4).forEach((d: any) => {
         const here = applicants.filter((a: any) => a.country.trim().toLowerCase() === d.country.toLowerCase() && a.city.trim().toLowerCase() === d.city.toLowerCase()).length;
-        row(ds, '/tattooed-humans/inbox/', `${d.city}, ${d.country}`, `${day(d.arrive)} to ${day(d.depart)} · ${here} waiting there`);
+        row(ds, '/tattooed-people/inbox/', `${d.city}, ${d.country}`, `${day(d.arrive)} to ${day(d.depart)} · ${here} waiting there`);
       });
       empty(ds, 'No upcoming destinations.');
-    } catch { say('th-status', 'Tattooed Humans did not load. Refresh to try again.'); }
+    } catch { say('th-status', 'Tattooed People did not load. Refresh to try again.'); }
   }
   async function travels() {
     try {

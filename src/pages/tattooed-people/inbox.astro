@@ -834,7 +834,7 @@ import { allCountries } from '../../data/countries';
     const columns: (keyof Applicant)[] = ['first', 'last', 'email', 'phone', 'instagram', 'city', 'country', 'status', 'favorite', 'updates', 'meet', 'meetCity', 'availability', 'travel', 'tattoo', 'story', 'about', 'when', 'where', 'artist', 'extra', 'notes'];
     const cell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const csv = [columns.join(','), ...visible().map((p) => columns.map((c) => cell(p[c])).join(','))].join('\r\n');
-    const link = el('a'); link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); link.download = 'tattooed-humans-submissions.csv'; link.click();
+    const link = el('a'); link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); link.download = 'tattooed-people-submissions.csv'; link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   });
   try { const saved = sessionStorage.getItem(KEY); if (saved) void unlock(saved); } catch { /* ask for the password */ }

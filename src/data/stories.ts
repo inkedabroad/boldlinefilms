@@ -1,10 +1,10 @@
 /**
- * Tattooed Humans, Dakota's sit down tattoo story series (named December 16, 2026; first called Tattoo Stories).
+ * Tattooed People, Dakota's sit down tattoo story series (named Tattooed People on December 19, 2026; first Tattoo Stories, then Tattooed Humans).
  * Every public word lives here and can change in one place. Copy comes from the brief Dakota sent that day.
  * Cities and dates appear only when Dakota announces them.
  */
 export const series = {
-  name: 'Tattooed Humans',
+  name: 'Tattooed People',
   eyebrow: 'An Inked Abroad Original',
   tagline: 'An exploration of humanity through tattooing.',
   headline: 'Let’s sit down.',
@@ -22,7 +22,7 @@ export const series = {
     ['Share your story', 'Tell me a little about yourself and your tattoo.'],
     ['Let’s connect', 'I’ll personally review your submission and reach out if I’d like to hear more.'],
     ['Meet somewhere', 'We’ll sit down over coffee, food or wherever we feel comfortable and have a conversation.'],
-    ['Share it with the world', 'With your permission, our conversation becomes part of Tattooed Humans.'],
+    ['Share it with the world', 'With your permission, our conversation becomes part of Tattooed People.'],
   ],
   thanks: {
     title: 'Thank you for sharing your story.',

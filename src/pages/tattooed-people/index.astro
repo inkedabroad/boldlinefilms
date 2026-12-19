@@ -2,14 +2,15 @@
 import { Image } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
 import portrait from '../../assets/photos/dakota.jpg';
+import wordmark from '../../assets/logos/tattooed-people.png';
 import { series } from '../../data/stories';
 import { site } from '../../data/site';
 ---
-<Base title={series.name} description={`${series.name}. ${series.tagline} ${series.intro[0]}`}>
+<Base title={series.name} image="/tattooed-people-share.jpg" description={`${series.name}. ${series.tagline} ${series.intro[0]}`}>
   <section class="hero">
     <p class="eyebrow">{series.eyebrow}</p>
     <hr class="rule" />
-    <h1>{series.name}</h1>
+    <h1 class="mark"><Image src={wordmark} alt={`${series.name}.`} widths={[480, 900]} sizes="(max-width: 700px) 78vw, 460px" loading="eager" /></h1>
     <p class="tagline">{series.tagline}</p>
     <hr class="rule" />
     <div class="meet">
@@ -186,6 +187,8 @@ import { site } from '../../data/site';
 </script>
 
 <style>
+  .hero h1.mark { margin: .4rem auto; max-width: 460px; width: 78%; line-height: 0; }
+  .hero h1.mark img { width: 100%; height: auto; display: block; }
   .hero { text-align: center; max-width: 760px; margin: 0 auto clamp(2.5rem, 7vw, 4rem); }
   .eyebrow { font-family: var(--type); font-size: .86rem; letter-spacing: .2em; text-transform: uppercase; color: var(--red); margin: clamp(1.2rem, 4vw, 2rem) 0 1rem; }
   h1 { font-family: var(--display); font-weight: 800; font-size: clamp(2.6rem, 9vw, 5rem); line-height: 1; margin: 1rem 0 1.1rem; }

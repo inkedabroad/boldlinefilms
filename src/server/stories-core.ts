@@ -1,10 +1,10 @@
 /**
- * Tattooed Humans casting. Anyone can apply; only Dakota, with the HQ password, can read applications,
+ * Tattooed People casting. Anyone can apply; only Dakota, with the HQ password, can read applications,
  * write to people, plan destinations and book filming. Applicants reach only their own private links.
  * Storage and email are passed in, so the same code runs on Netlify in production and in memory in tests.
  */
 import {
-  DEFAULT_TEMPLATES, PERSONAL, TEMPLATE_ORDER, clockTime, fill, letterHtml, longDate, unresolved, verifyWebhook,
+  DEFAULT_TEMPLATES, PERSONAL, TEMPLATE_ORDER, renamed, clockTime, fill, letterHtml, longDate, unresolved, verifyWebhook,
   type Mailer, type Template, type TemplateKind,
 } from './casting';
 
@@ -195,13 +195,13 @@ async function notify(store: StoriesStore, notice: Omit<Notice, 'id' | 'at' | 'r
 async function templateFor(store: StoriesStore, kind: TemplateKind): Promise<Template> {
   if (kind === 'personal') return PERSONAL;
   const saved = (await store.getDoc<Record<string, Template>>('templates')) ?? {};
-  return saved[kind] ?? DEFAULT_TEMPLATES[kind];
+  return saved[kind] ? renamed(saved[kind]) : DEFAULT_TEMPLATES[kind];
 }
 async function allTemplates(store: StoriesStore) {
   const saved = (await store.getDoc<Record<string, Template>>('templates')) ?? {};
-  return TEMPLATE_ORDER.map(([kind, name]) => ({ kind, name, ...(saved[kind] ?? DEFAULT_TEMPLATES[kind as Exclude<TemplateKind, 'personal'>]), original: DEFAULT_TEMPLATES[kind as Exclude<TemplateKind, 'personal'>] }));
+  return TEMPLATE_ORDER.map(([kind, name]) => ({ kind, name, ...(saved[kind] ? renamed(saved[kind]) : DEFAULT_TEMPLATES[kind as Exclude<TemplateKind, 'personal'>]), original: DEFAULT_TEMPLATES[kind as Exclude<TemplateKind, 'personal'>] }));
 }
-const respondLink = (origin: string, a: Applicant, dest?: string) => `${origin}/tattooed-humans/respond/?k=${a.id}.${a.respondToken}${dest ? `&d=${dest}` : ''}`;
+const respondLink = (origin: string, a: Applicant, dest?: string) => `${origin}/tattooed-people/respond/?k=${a.id}.${a.respondToken}${dest ? `&d=${dest}` : ''}`;
 function ensureRespond(a: Applicant) {
   if (!a.respondToken || a.respondExpires < Date.now() + 7 * 86_400_000) { a.respondToken = secret(); }
   a.respondExpires = Date.now() + RESPOND_DAYS * 86_400_000;
@@ -224,7 +224,7 @@ function valuesFor(a: Applicant, origin: string, text: string, dest: Destination
     values['Confirm Availability Link'] = values['Availability Link'] = respondLink(origin, a, dest.id);
   }
   if (ap.date && wants('Confirm Meeting Link')) { ensureRespond(a); values['Confirm Meeting Link'] = respondLink(origin, a); }
-  if (wants('Photo Link')) { ensureUpload(a); values['Photo Link'] = `${origin}/tattooed-humans/photos/?k=${a.id}.${a.uploadToken}`; }
+  if (wants('Photo Link')) { ensureUpload(a); values['Photo Link'] = `${origin}/tattooed-people/photos/?k=${a.id}.${a.uploadToken}`; }
   return values;
 }
 /** What a successful email changes. Reading an application changes nothing. */
@@ -261,8 +261,8 @@ export async function handleStories(req: Request, store: StoriesStore, password:
     await notify(store, { kind: 'submission', applicantId: applicant.id, title: `${applicant.first} ${applicant.last}`.trim(), text: place });
     const settings = (await store.getDoc<{ emailMe?: boolean }>('settings')) ?? {};
     if (settings.emailMe && mailer && options.notifyTo) {
-      const note = `${applicant.first} ${applicant.last} from ${place} shared a story.\n\nOpen the casting inbox: ${url.origin}/tattooed-humans/inbox/`;
-      await mailer.send({ to: options.notifyTo, subject: `New Tattooed Humans submission: ${applicant.first}, ${applicant.city}`, text: note, html: letterHtml(note) }).catch(() => undefined);
+      const note = `${applicant.first} ${applicant.last} from ${place} shared a story.\n\nOpen the casting inbox: ${url.origin}/tattooed-people/inbox/`;
+      await mailer.send({ to: options.notifyTo, subject: `New Tattooed People submission: ${applicant.first}, ${applicant.city}`, text: note, html: letterHtml(note) }).catch(() => undefined);
     }
     return json({ ok: true });
   }
@@ -464,7 +464,7 @@ export async function handleStories(req: Request, store: StoriesStore, password:
     applicant.uploadExpires = Date.now() + LINK_DAYS * 86_400_000;
     applicant.updated = Date.now();
     await store.put(applicant);
-    return json({ applicant: forInbox(applicant), link: `/tattooed-humans/photos/?k=${applicant.id}.${applicant.uploadToken}`, days: LINK_DAYS });
+    return json({ applicant: forInbox(applicant), link: `/tattooed-people/photos/?k=${applicant.id}.${applicant.uploadToken}`, days: LINK_DAYS });
   }
 
   if (action[2] === 'compose' && method === 'POST') {

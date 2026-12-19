@@ -11,7 +11,7 @@ import { series } from '../../data/stories';
     <p class="lead" id="lead">Checking your link</p>
 
     <form id="stop" hidden>
-      <p class="text">Would you like to stop receiving location updates for Tattooed Humans?</p>
+      <p class="text">Would you like to stop receiving location updates for Tattooed People?</p>
       <button type="submit" class="button">Stop location updates</button>
     </form>
 
@@ -69,7 +69,7 @@ import { series } from '../../data/stories';
     if (params.get('stop') === '1') { $('stop').hidden = false; return; }
     if (info.destination) {
       const d = info.destination;
-      $('avail-intro').textContent = `Tattooed Humans is coming to ${d.city}, ${d.country}, from ${d.arrive} to ${d.depart}.`;
+      $('avail-intro').textContent = `Tattooed People is coming to ${d.city}, ${d.country}, from ${d.arrive} to ${d.depart}.`;
       $('days').replaceChildren(...d.dates.map((day: { value: string; label: string }) => {
         const label = document.createElement('label'); label.className = 'tick';
         const box = document.createElement('input'); box.type = 'checkbox'; box.name = 'day'; box.value = day.value;

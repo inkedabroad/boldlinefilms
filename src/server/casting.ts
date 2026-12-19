@@ -1,12 +1,15 @@
 /**
- * The Tattooed Humans casting center: saved email templates, filling them in for one person,
+ * The Tattooed People casting center: saved email templates, filling them in for one person,
  * the email provider and the check on delivery reports. Copy for the templates comes from
  * the brief Dakota sent on December 17, 2026. Templates he has not written yet start blank.
  */
 
 export type TemplateKind = 'ack' | 'destination' | 'photos' | 'invite' | 'confirm' | 'reschedule' | 'cancel' | 'personal';
 export interface Template { subject: string; body: string }
-export const SIGNATURE = 'Dakota\nInked Abroad | Tattooed Humans';
+export const SIGNATURE = 'Dakota\nInked Abroad | Tattooed People';
+const OLD_SIGNATURE = 'Dakota\nInked Abroad | Tattooed Humans';
+/** Templates Dakota saved before the rename carry the old name; they read with the new one. */
+export const renamed = (t: Template): Template => ({ subject: t.subject.replace(/Tattooed Humans/g, 'Tattooed People'), body: t.body.replace(/Tattooed Humans/g, 'Tattooed People') });
 
 export const TEMPLATE_ORDER: [TemplateKind, string][] = [
   ['ack', 'Submission acknowledgement'], ['destination', 'Destination announcement'], ['photos', 'Photograph request'],
@@ -18,7 +21,7 @@ export const DEFAULT_TEMPLATES: Record<Exclude<TemplateKind, 'personal'>, Templa
     subject: 'Thank you for your interest',
     body: `Hi [First Name],
 
-Thank you for your interest in my new series, Tattooed Humans.
+Thank you for your interest in my new series, Tattooed People.
 
 I’m really looking forward to hearing more about your story. The purpose of this series is to travel the world, meet people from all walks of life and discover the stories we carry through tattooing.
 
@@ -32,7 +35,7 @@ ${SIGNATURE}`,
     subject: 'I’m coming to your city',
     body: `Hi [First Name],
 
-I’m excited to let you know that I’ll be bringing Tattooed Humans to [City] from [Start Date] to [End Date].
+I’m excited to let you know that I’ll be bringing Tattooed People to [City] from [Start Date] to [End Date].
 
 I’m currently organizing the people I’ll be meeting and the stories we’ll be sharing during my time there.
 
@@ -60,7 +63,7 @@ ${SIGNATURE}`,
     subject: 'You’ve been selected',
     body: `Hi [First Name],
 
-I’ve had the opportunity to read your submission, and I’d love to have you join me for Tattooed Humans.
+I’ve had the opportunity to read your submission, and I’d love to have you join me for Tattooed People.
 
 I’ll be in [City] from [Start Date] to [End Date], and I’d love to arrange a time for us to sit down, have a conversation and hear the story behind your tattoo.
 
@@ -78,7 +81,7 @@ ${SIGNATURE}`,
     subject: 'Meeting confirmation',
     body: `Hi [First Name],
 
-I’m excited to confirm that we’ll be meeting for Tattooed Humans!
+I’m excited to confirm that we’ll be meeting for Tattooed People!
 
 Here are our meeting details:
 
@@ -146,9 +149,11 @@ const paragraphs = (text: string, style: string) =>
 export function letterHtml(text: string, origin = ''): string {
   if (!origin) return `<div style="font-family:Georgia,serif;font-size:16px;line-height:1.55;color:#2A2420;max-width:560px">${paragraphs(text, 'margin:0 0 16px')}</div>`;
   // The typed sign off becomes the handwritten signature; anything after it (a stop link) goes small at the foot.
-  const at = text.lastIndexOf(SIGNATURE);
+  // Templates saved before the rename still sign off as Tattooed Humans; both are recognised.
+  const sign = text.lastIndexOf(SIGNATURE) >= 0 ? SIGNATURE : OLD_SIGNATURE;
+  const at = text.lastIndexOf(sign);
   const body = at >= 0 ? text.slice(0, at) : text;
-  const after = at >= 0 ? text.slice(at + SIGNATURE.length) : '';
+  const after = at >= 0 ? text.slice(at + sign.length) : '';
   const ink = '#2A2420', paper = '#F7F2EA', page = '#EAE1D3';
   const p = `margin:0 0 18px;font-family:Georgia,'Times New Roman',serif;font-size:17px;line-height:1.65;color:${ink}`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"></head>
@@ -157,11 +162,11 @@ export function letterHtml(text: string, origin = ''): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:${paper};border:1px solid ${ink}">
 <tr><td style="padding:6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${ink}">
 <tr><td align="center" style="padding:34px 28px 10px"><img src="${origin}/email/inked-abroad-logo.png" width="230" alt="Inked Abroad" style="display:block;width:230px;max-width:70%;height:auto;border:0"></td></tr>
-<tr><td align="center" style="padding:6px 28px 0;font-family:Georgia,serif;font-size:11px;letter-spacing:4px;text-transform:uppercase;color:#8B2A22">Tattooed Humans</td></tr>
+<tr><td align="center" style="padding:14px 28px 0"><img src="${origin}/email/tattooed-people.png" width="140" alt="Tattooed People." style="display:block;width:140px;max-width:45%;height:auto;border:0"></td></tr>
 <tr><td style="padding:22px 40px 0"><div style="border-top:2px solid ${ink};border-bottom:1px solid ${ink};height:3px;line-height:3px;font-size:0">&nbsp;</div></td></tr>
 <tr><td style="padding:30px 40px 4px">${paragraphs(body, p)}</td></tr>
 ${at >= 0 ? `<tr><td style="padding:0 40px 6px"><img src="${origin}/email/signature.png" width="150" alt="Dakota" style="display:block;width:150px;height:auto;border:0"></td></tr>
-<tr><td style="padding:0 40px 34px;font-family:Georgia,serif;font-size:15px;line-height:1.5;color:${ink}"><strong style="font-weight:700">Dakota Weik</strong><br><span style="color:#5C4F45">Inked Abroad | Tattooed Humans</span></td></tr>` : ''}
+<tr><td style="padding:0 40px 34px;font-family:Georgia,serif;font-size:15px;line-height:1.5;color:${ink}"><strong style="font-weight:700">Dakota Weik</strong><br><span style="color:#5C4F45">Inked Abroad | Tattooed People</span></td></tr>` : ''}
 <tr><td style="padding:0 40px"><div style="border-top:1px solid ${ink};height:1px;line-height:1px;font-size:0">&nbsp;</div></td></tr>
 <tr><td align="center" style="padding:16px 40px 26px;font-family:Georgia,serif;font-size:12px;line-height:1.6;color:#5C4F45">${after.trim() ? paragraphs(after, 'margin:0 0 6px;font-size:12px;color:#5C4F45') : ''}<a href="https://inkedabroadfilm.com" style="color:#5C4F45;text-decoration:none;letter-spacing:2px;text-transform:uppercase">inkedabroadfilm.com</a></td></tr>
 </table></td></tr></table>
