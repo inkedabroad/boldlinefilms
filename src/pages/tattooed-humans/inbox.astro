@@ -225,6 +225,10 @@ import { allCountries } from '../../data/countries';
     </div>
     <p class="meta" id="c-to"></p>
     <label class="field" id="c-dest-wrap" hidden>Destination<select id="c-dest"></select></label>
+    <div class="writer">
+      <label class="field">Write it for me <em>optional</em><textarea id="c-note" rows="2" maxlength="2000" placeholder="Thank him, tell him I'm in Philly in March"></textarea></label>
+      <button type="button" class="button ghost" id="c-write">Write it</button>
+    </div>
     <label class="field">Subject<input id="c-subject" maxlength="200" /></label>
     <label class="field">Message<textarea id="c-body" rows="16" maxlength="10000"></textarea></label>
     <p class="note bad" id="c-missing" hidden></p>
@@ -672,7 +676,8 @@ import { allCountries } from '../../data/countries';
       pick.value = guess; draft.destinationId = guess;
     }
     $<HTMLButtonElement>('c-send').disabled = false; $('c-send').hidden = !mail;
-    $('c-mail').hidden = mail || list.length !== 1; $('c-logged').hidden = true; $<HTMLButtonElement>('c-logged').disabled = false;
+    $('c-mail').hidden = mail || list.length !== 1; $('c-logged').hidden = true;
+    $<HTMLTextAreaElement>('c-note').value = ''; (document.querySelector('.writer') as HTMLElement).hidden = list.length !== 1; $<HTMLButtonElement>('c-logged').disabled = false;
     say('c-status', '');
     const dialog = $<HTMLDialogElement>('composer'); if (!dialog.open) dialog.showModal();
     void compose();
@@ -766,6 +771,18 @@ import { allCountries } from '../../data/countries';
     replace(data.applicant); fill(); draw();
     say('c-status', 'Saved to their history.');
     setTimeout(() => $<HTMLDialogElement>('composer').close(), 900);
+  });
+  $('c-write').addEventListener('click', async () => {
+    if (!draft) return;
+    const note = $<HTMLTextAreaElement>('c-note').value.trim();
+    if (!note) return say('c-status', 'Type what the email should say first.', true);
+    const button = $<HTMLButtonElement>('c-write'); button.disabled = true; say('c-status', 'Writing');
+    const res = await send(`/${draft.people[0].id}/draft`, 'POST', { note, kind: draft.kind, destinationId: draft.destinationId });
+    const data = await res.json().catch(() => ({}));
+    button.disabled = false;
+    if (!res.ok) return say('c-status', data.error || 'The draft did not come through.', true);
+    $<HTMLInputElement>('c-subject').value = data.subject; $<HTMLTextAreaElement>('c-body').value = data.body;
+    say('c-status', 'Drafted. Read it over and edit anything before sending.'); checkMissing();
   });
   $('c-close').addEventListener('click', () => $<HTMLDialogElement>('composer').close());
   $('c-dest').addEventListener('change', () => { if (draft) { draft.destinationId = $<HTMLSelectElement>('c-dest').value; void compose(); } });
@@ -960,7 +977,10 @@ import { allCountries } from '../../data/countries';
   .temp { border-top: 1px solid var(--ink); padding: .4rem 0 1.4rem; display: grid; gap: .8rem; }
   .note.bad, #a-clash { color: var(--red); }
   .sheet .field { font-size: .8rem; }
-  #composer textarea { min-height: 18rem; }
+  #c-body { min-height: 18rem; }
+  .writer { display: grid; gap: .6rem; padding: .9rem 1rem; border: 1px dashed var(--ink); border-radius: 12px; }
+  .writer[hidden] { display: none; }
+  .writer .button { justify-self: start; }
   @media (max-width: 640px) {
     .panel .row, #dest-detail .row, .filters.two { grid-template-columns: minmax(0, 1fr); }
     .row.tight { grid-template-columns: minmax(0, 1fr) auto; }

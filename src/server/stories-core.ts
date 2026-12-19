@@ -63,7 +63,9 @@ export interface StoriesStore {
   delDoc(key: string): Promise<void>;
   listDocs<T>(prefix: string): Promise<T[]>;
 }
-export interface CastingOptions { mailer?: Mailer | null; notifyTo?: string; webhookSecret?: string }
+/** Drafts an email from Dakota's short note. Given the facts it may use; returns a subject and body in his voice. */
+export type Writer = (input: { note: string; first: string; city: string; country: string; tattoo: string; story: string; example: string; facts: string }) => Promise<{ subject: string; body: string }>;
+export interface CastingOptions { mailer?: Mailer | null; notifyTo?: string; webhookSecret?: string; writer?: Writer }
 
 export const STATUSES = ['new', 'acknowledged', 'shortlisted', 'invited', 'awaiting', 'confirmed', 'filmed', 'published', 'hold', 'declined', 'withdrawn'];
 /** Statuses from before the casting center, and where each one lands now. */
@@ -451,7 +453,7 @@ export async function handleStories(req: Request, store: StoriesStore, password:
     return new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, no-store' } });
   }
 
-  const action = path.match(/^\/api\/stories\/([a-z0-9]+)(?:\/(request-photos|compose|send|log))?$/);
+  const action = path.match(/^\/api\/stories\/([a-z0-9]+)(?:\/(request-photos|compose|send|log|draft))?$/);
   if (!action || !ID.test(action[1])) return json({ error: 'Not found' }, 404);
   const found = await store.get(action[1]);
   if (!found) return json({ error: 'That application no longer exists.' }, 404);
@@ -477,6 +479,29 @@ export async function handleStories(req: Request, store: StoriesStore, password:
     await store.put(applicant);
     const subject = fill(t.subject, values), text = fill(t.body, values);
     return json({ to: applicant.email, subject, body: text, missing: unresolved(`${subject}\n${text}`), blank: !t.body.trim() });
+  }
+
+  // Write it for me: a draft from Dakota's note, which he reads and edits before anything is sent.
+  if (action[2] === 'draft' && method === 'POST') {
+    if (!options.writer) return json({ error: 'Writing help needs ANTHROPIC_API_KEY in Netlify.' }, 503);
+    const body = await readBody();
+    const note = clean(body.note, 2000);
+    if (!note) return json({ error: 'Tell me what the email should say.' }, 422);
+    const kind = KINDS.includes(String(body.kind) as TemplateKind) ? (String(body.kind) as TemplateKind) : 'personal';
+    const destId = clean(body.destinationId, 40);
+    const dest = ID.test(destId) ? await store.getDoc<Destination>(`dest/${destId}`) : null;
+    const ap = applicant.appointment;
+    const facts = [
+      dest ? `Trip: ${dest.city}, ${dest.country}, ${longDate(dest.arrive)} to ${longDate(dest.depart)}.` : '',
+      ap.date ? `Meeting: ${longDate(ap.date)} ${[clockTime(ap.time), ap.tz].filter(Boolean).join(' ')} at ${ap.place || 'a place to be set'}.` : '',
+    ].filter(Boolean).join(' ');
+    const example = (await templateFor(store, kind === 'personal' ? 'ack' : kind)).body;
+    try {
+      const draft = await options.writer({ note, first: applicant.first, city: applicant.city, country: applicant.country, tattoo: applicant.tattoo, story: applicant.story.slice(0, 1500), example, facts });
+      return json({ subject: clean(draft.subject, 200), body: clean(draft.body, 8000) });
+    } catch {
+      return json({ error: 'The draft did not come through. Try again.' }, 502);
+    }
   }
 
   // Dakota sent it himself from his own Mail app; record it the same way.
