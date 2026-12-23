@@ -38,6 +38,7 @@ export const cards: LinkCard[] = [
   { title: 'THE HALLS OF INK', line: "Discover the tattoo artists I've documented.", href: 'https://hallsofinkarchives.com' },
   { title: 'LIFE BEYOND INK', line: 'My film series', href: 'https://lifebeyondinkseries.com' },
   { title: 'TATTOOED PEOPLE', line: 'Exploring humanity through tattooing.', href: '/tattooed-people/' },
+  { title: 'SOCIAL MEDIA MASTERCLASS', line: 'Helping tattoo artists learn social media.', href: 'https://www.skool.com/signup?ref=69c5168bf5a34f19a3d9543e7a68c32e' },
   { title: 'WORK WITH ME', line: 'Filmmaking and creative partnerships.', href: '/work-with-me/' },
   { title: 'MERCH & PRINTS', line: 'Artwork and personal collections.', tag: 'Coming soon' },
 ];
