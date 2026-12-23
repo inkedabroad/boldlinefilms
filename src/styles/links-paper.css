@@ -67,3 +67,6 @@
 .links .family p { margin: 0; font-family: var(--type); font-size: .95rem; letter-spacing: .2em; color: var(--ink); }
 .links .family { text-decoration: none; color: var(--ink); }
 .links .family:hover p, .links .family:focus-visible p { color: var(--red); }
+
+/* Logos on the link cards: each sits above its title in a box sized to its shape. */
+.links .card .cardlogo { display: block; width: auto; height: auto; max-width: min(70%, 220px); max-height: 92px; margin: .2rem auto .35rem; object-fit: contain; }

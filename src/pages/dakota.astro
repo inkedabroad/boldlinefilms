@@ -8,6 +8,8 @@ import picklesLogo from '../assets/links/dr-pickles-logo.webp';
 import ezLogo from '../assets/links/ez-tattoo-logo.webp';
 import sullenBadge from '../assets/links/sullen-badge.webp';
 import muroLogo from '../assets/links/murostar-logo.png';
+const cardLogos = import.meta.glob<{ default: ImageMetadata }>('../assets/links/logo-*.png', { eager: true });
+const logoFor = (name?: string) => (name ? cardLogos[`../assets/links/logo-${name}.png`]?.default : undefined);
 import { socials, artistBox, drPickles, ezTattoo, murostar, shelf, cards, countries } from '../data/links';
 import { lifeBeyondInk, conventions, posterOf } from '../data/films';
 import { site } from '../data/site';
@@ -46,7 +48,8 @@ const outside = (href: string) => href.startsWith('http');
 
     <nav class="cards" aria-label="Explore Dakota's work">
       {cards.map((card) => card.href ? (
-        <a class:list={['card', { lead: card.lead }]} href={card.href} target={outside(card.href) ? '_blank' : undefined} rel={outside(card.href) ? 'noopener noreferrer' : undefined}>
+        <a class:list={['card', { lead: card.lead, withlogo: logoFor(card.logo) }]} href={card.href} target={outside(card.href) ? '_blank' : undefined} rel={outside(card.href) ? 'noopener noreferrer' : undefined}>
+          {logoFor(card.logo) && <Image class="cardlogo" src={logoFor(card.logo)!} alt="" widths={[240, 480]} sizes="200px" />}
           <strong>{card.title}</strong>
           {card.line && <span class="line">{card.line}</span>}
         </a>

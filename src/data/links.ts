@@ -32,14 +32,16 @@ export const shelf = [
  * The link page cards, in Dakota's order: him first, his projects second, commercial links last.
  * A card with no `href` shows its `tag` and stays untappable. Add a card when its destination exists.
  */
-export interface LinkCard { title: string; line?: string; href?: string; tag?: string; lead?: boolean; }
+/** `logo` names a file in src/assets/links (logo-<name>.png), shown above the title. */
+export interface LinkCard { title: string; line?: string; href?: string; tag?: string; lead?: boolean; logo?: string; }
 export const cards: LinkCard[] = [
   { title: 'MY LIFE & WORK', line: 'My projects, travels, photography and journal.', href: '/', lead: true },
-  { title: 'THE HALLS OF INK', line: "Discover the tattoo artists I've documented.", href: 'https://hallsofinkarchives.com' },
-  { title: 'LIFE BEYOND INK', line: 'My film series', href: 'https://lifebeyondinkseries.com' },
-  { title: 'TATTOOED PEOPLE', line: 'Exploring humanity through tattooing.', href: '/tattooed-people/' },
+  { title: 'THE HALLS OF INK', line: "Discover the tattoo artists I've documented.", href: 'https://hallsofinkarchives.com', logo: 'halls-of-ink' },
+  { title: 'THE HALLS OF INK FOUNDATION', line: 'Give to the Foundation', href: 'https://hallsofinkarchives.com/foundation', logo: 'foundation' },
+  { title: 'LIFE BEYOND INK', line: 'My film series', href: 'https://lifebeyondinkseries.com', logo: 'life-beyond-ink' },
+  { title: 'TATTOOED PEOPLE', line: 'Exploring humanity through tattooing.', href: '/tattooed-people/', logo: 'tattooed-people' },
   { title: 'SOCIAL MEDIA MASTERCLASS', line: 'Helping tattoo artists learn social media.', href: 'https://www.skool.com/signup?ref=69c5168bf5a34f19a3d9543e7a68c32e' },
-  { title: 'WORK WITH ME', line: 'Filmmaking and creative partnerships.', href: '/work-with-me/' },
+  { title: 'WORK WITH ME', line: 'Filmmaking and creative partnerships.', href: '/work-with-me/', logo: 'inked-abroad' },
   { title: 'MERCH & PRINTS', line: 'Artwork and personal collections.', tag: 'Coming soon' },
 ];
 
